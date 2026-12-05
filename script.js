@@ -1,0 +1,1620 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY_STATE = "savebite_state_v1";
+  const STORAGE_KEY_DEVICE = "savebite_device_id";
+  const LOCK_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+  const MAX_ACTIVE_RESERVATIONS = 2;
+
+  // ==================== INITIAL DEMO DATA (KANPUR) ====================
+  function buildSeedState() {
+    const now = Date.now();
+    const min = 60 * 1000;
+
+    const vendors = [
+      {
+        id: "v-swaroop",
+        name: "Swaroop Nagar Artisan Bakery",
+        area: "Swaroop Nagar, Kanpur",
+        distanceKm: 0.4,
+        categoryFocus: "Bakery",
+        adminPin: "1234",
+      },
+      {
+        id: "v-campus",
+        name: "Campus Corner Meals",
+        area: "Kalyanpur / IIT Gate, Kanpur",
+        distanceKm: 1.1,
+        categoryFocus: "Full Meals",
+        adminPin: "2234",
+      },
+      {
+        id: "v-civillines",
+        name: "Civil Lines Bistro",
+        area: "Civil Lines, Kanpur",
+        distanceKm: 2.3,
+        categoryFocus: "Full Meals",
+        adminPin: "3345",
+      },
+      {
+        id: "v-kakadeo",
+        name: "Kakadeo Tiffin Express",
+        area: "Kakadeo Coaching Hub, Kanpur",
+        distanceKm: 3.5,
+        categoryFocus: "Full Meals",
+        adminPin: "4456",
+      },
+      {
+        id: "v-greenleaf",
+        name: "Green Leaf Cafe",
+        area: "Tilak Nagar, Kanpur",
+        distanceKm: 4.2,
+        categoryFocus: "Bakery",
+        adminPin: "5567",
+      },
+    ];
+
+    const listings = [
+      {
+        id: "l-101",
+        vendorId: "v-swaroop",
+        title: "Artisan Croissant & Sourdough Surprise Bag",
+        category: "Bakery",
+        dietary: "Veg",
+        originalPrice: 280,
+        discountedPrice: 99,
+        stock: 4,
+        initialStock: 5,
+        createdAt: now - 15 * min,
+        expiresAt: now + 26 * min,
+        listTimeSec: 16.4,
+        status: "active",
+      },
+      {
+        id: "l-102",
+        vendorId: "v-campus",
+        title: "Student Special Dal Makhani & Paneer Thali",
+        category: "Full Meals",
+        dietary: "Veg",
+        originalPrice: 180,
+        discountedPrice: 75,
+        stock: 5,
+        initialStock: 6,
+        createdAt: now - 12 * min,
+        expiresAt: now + 18 * min,
+        listTimeSec: 12.8,
+        status: "active",
+      },
+      {
+        id: "l-103",
+        vendorId: "v-civillines",
+        title: "Herb Grilled Chicken & Steamed Rice Box",
+        category: "Full Meals",
+        dietary: "Non-Veg",
+        originalPrice: 360,
+        discountedPrice: 140,
+        stock: 3,
+        initialStock: 4,
+        createdAt: now - 8 * min,
+        expiresAt: now + 44 * min,
+        listTimeSec: 19.2,
+        status: "active",
+      },
+      {
+        id: "l-104",
+        vendorId: "v-kakadeo",
+        title: "Homestyle Butter Chicken & Tandoori Roti Tiffin",
+        category: "Full Meals",
+        dietary: "Non-Veg",
+        originalPrice: 240,
+        discountedPrice: 95,
+        stock: 4,
+        initialStock: 5,
+        createdAt: now - 10 * min,
+        expiresAt: now + 34 * min,
+        listTimeSec: 11.5,
+        status: "active",
+      },
+      {
+        id: "l-105",
+        vendorId: "v-greenleaf",
+        title: "Avocado Toast & Blueberry Muffin Cafe Bag",
+        category: "Bakery",
+        dietary: "Veg",
+        originalPrice: 300,
+        discountedPrice: 90,
+        stock: 2,
+        initialStock: 2,
+        createdAt: now - 18 * min,
+        expiresAt: now + 12 * min,
+        listTimeSec: 14.1,
+        status: "active",
+      },
+    ];
+
+    // Pre-seeded historical collected pickups (for realistic initial Sell-Through Rate & Meals Rescued)
+    const reservations = [
+      {
+        id: "r-hist-1",
+        deviceId: "SB-DEMO-HIST",
+        listingId: "l-101",
+        vendorId: "v-swaroop",
+        title: "Artisan Croissant & Sourdough Surprise Bag",
+        vendorName: "Swaroop Nagar Artisan Bakery",
+        area: "Swaroop Nagar, Kanpur",
+        category: "Bakery",
+        dietary: "Veg",
+        originalPrice: 280,
+        discountedPrice: 99,
+        status: "collected",
+        pickupPin: "8104",
+        createdAt: now - 14 * min,
+        paidAt: now - 13 * min,
+        collectedAt: now - 6 * min,
+        lockExpiresAt: now - 9 * min,
+        pickupExpiresAt: now + 26 * min,
+      },
+      {
+        id: "r-hist-2",
+        deviceId: "SB-DEMO-HIST",
+        listingId: "l-102",
+        vendorId: "v-campus",
+        title: "Student Special Dal Makhani & Paneer Thali",
+        vendorName: "Campus Corner Meals",
+        area: "Kalyanpur / IIT Gate, Kanpur",
+        category: "Full Meals",
+        dietary: "Veg",
+        originalPrice: 180,
+        discountedPrice: 75,
+        status: "collected",
+        pickupPin: "5291",
+        createdAt: now - 11 * min,
+        paidAt: now - 10 * min,
+        collectedAt: now - 4 * min,
+        lockExpiresAt: now - 6 * min,
+        pickupExpiresAt: now + 18 * min,
+      },
+      {
+        id: "r-hist-3",
+        deviceId: "SB-DEMO-HIST",
+        listingId: "l-103",
+        vendorId: "v-civillines",
+        title: "Herb Grilled Chicken & Steamed Rice Box",
+        vendorName: "Civil Lines Bistro",
+        area: "Civil Lines, Kanpur",
+        category: "Full Meals",
+        dietary: "Non-Veg",
+        originalPrice: 360,
+        discountedPrice: 140,
+        status: "collected",
+        pickupPin: "6732",
+        createdAt: now - 7 * min,
+        paidAt: now - 6 * min,
+        collectedAt: now - 2 * min,
+        lockExpiresAt: now - 2 * min,
+        pickupExpiresAt: now + 44 * min,
+      },
+      {
+        id: "r-hist-4",
+        deviceId: "SB-DEMO-HIST",
+        listingId: "l-104",
+        vendorId: "v-kakadeo",
+        title: "Homestyle Butter Chicken & Tandoori Roti Tiffin",
+        vendorName: "Kakadeo Tiffin Express",
+        area: "Kakadeo Coaching Hub, Kanpur",
+        category: "Full Meals",
+        dietary: "Non-Veg",
+        originalPrice: 240,
+        discountedPrice: 95,
+        status: "collected",
+        pickupPin: "3910",
+        createdAt: now - 9 * min,
+        paidAt: now - 8 * min,
+        collectedAt: now - 3 * min,
+        lockExpiresAt: now - 4 * min,
+        pickupExpiresAt: now + 34 * min,
+      },
+    ];
+
+    return {
+      vendors,
+      listings,
+      reservations,
+      activeVendorId: "v-swaroop",
+    };
+  }
+
+  // ==================== DEVICE ID & STORAGE ====================
+  function getOrCreateDeviceId() {
+    let deviceId = localStorage.getItem(STORAGE_KEY_DEVICE);
+    if (!deviceId || !/^SB-USER-\d{4}$/.test(deviceId)) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      deviceId = `SB-USER-${rand}`;
+      localStorage.setItem(STORAGE_KEY_DEVICE, deviceId);
+    }
+    return deviceId;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_STATE);
+      if (!raw) {
+        const seeded = buildSeedState();
+        saveState(seeded);
+        return seeded;
+      }
+      const parsed = JSON.parse(raw);
+      if (
+        !parsed ||
+        !Array.isArray(parsed.vendors) ||
+        !Array.isArray(parsed.listings) ||
+        !Array.isArray(parsed.reservations)
+      ) {
+        const seeded = buildSeedState();
+        saveState(seeded);
+        return seeded;
+      }
+      return parsed;
+    } catch {
+      const seeded = buildSeedState();
+      saveState(seeded);
+      return seeded;
+    }
+  }
+
+  function saveState(nextState) {
+    localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(nextState));
+  }
+
+  // ==================== APP STATE ====================
+  const deviceId = getOrCreateDeviceId();
+  let state = loadState();
+  let activeTab = "consumer";
+  let activeModalReservationId = null;
+
+  // Consumer filters
+  const filters = {
+    radiusKm: 5.0,
+    dietary: "All",
+    category: "All",
+    sortBy: "distance",
+  };
+
+  // Vendor quick-list form UI state
+  let quickListDietary = "Veg";
+  let quickListWindowSec = 1800; // 30 mins default
+  let quickListStartMs = null;
+  let quickListStopwatchInterval = null;
+
+  // ==================== DOM REFERENCES ====================
+  const els = {
+    deviceIdDisplay: document.getElementById("device-id-display"),
+    ordersDeviceId: document.getElementById("orders-device-id"),
+    btnResetDemo: document.getElementById("btn-reset-demo"),
+    tabButtons: document.querySelectorAll(".tab-btn"),
+    viewPanels: document.querySelectorAll(".view-panel"),
+    ordersBadge: document.getElementById("orders-badge"),
+
+    // KPIs
+    kpiSellThrough: document.getElementById("kpi-sell-through"),
+    kpiAvgListTime: document.getElementById("kpi-avg-list-time"),
+    kpiMealsRescued: document.getElementById("kpi-meals-rescued"),
+    kpiActiveCap: document.getElementById("kpi-active-cap"),
+    quotaStatusPill: document.getElementById("quota-status-pill"),
+    quotaCountText: document.getElementById("quota-count-text"),
+
+    // Consumer feed
+    radiusSlider: document.getElementById("radius-slider"),
+    radiusValue: document.getElementById("radius-value"),
+    dietaryChips: document.querySelectorAll("#dietary-filters .chip"),
+    categoryChips: document.querySelectorAll("#category-filters .chip"),
+    sortSelect: document.getElementById("sort-select"),
+    pendingLockBanner: document.getElementById("pending-lock-banner"),
+    feedResultsCount: document.getElementById("feed-results-count"),
+    listingsGrid: document.getElementById("listings-grid"),
+
+    // Vendor portal
+    activeVendorName: document.getElementById("active-vendor-name"),
+    activeVendorPinBadge: document.getElementById("active-vendor-pin-badge"),
+    activeVendorMeta: document.getElementById("active-vendor-meta"),
+    vendorPinForm: document.getElementById("vendor-pin-form"),
+    vendorAdminPinInput: document.getElementById("vendor-admin-pin-input"),
+    demoPinHints: document.getElementById("demo-pin-hints"),
+    btnOpenNewStore: document.getElementById("btn-open-new-store"),
+    btnCloseNewStore: document.getElementById("btn-close-new-store"),
+    newStorePanel: document.getElementById("new-store-panel"),
+    newStoreForm: document.getElementById("new-store-form"),
+    newStoreName: document.getElementById("new-store-name"),
+    newStoreArea: document.getElementById("new-store-area"),
+    newStoreDistance: document.getElementById("new-store-distance"),
+    newStorePin: document.getElementById("new-store-pin"),
+
+    // Quick List Form
+    quickListForm: document.getElementById("quick-list-form"),
+    listSpeedMeter: document.getElementById("list-speed-meter"),
+    listTimerDisplay: document.getElementById("list-timer-display"),
+    presetButtons: document.querySelectorAll(".preset-btn"),
+    qlTitle: document.getElementById("ql-title"),
+    qlCategory: document.getElementById("ql-category"),
+    qlDietVeg: document.getElementById("ql-diet-veg"),
+    qlDietNonVeg: document.getElementById("ql-diet-nonveg"),
+    qlQty: document.getElementById("ql-qty"),
+    qlOrigPrice: document.getElementById("ql-orig-price"),
+    qlDiscPrice: document.getElementById("ql-disc-price"),
+    discountPercentBadge: document.getElementById("discount-percent-badge"),
+    discountSavingsText: document.getElementById("discount-savings-text"),
+    windowButtons: document.querySelectorAll(".window-btn"),
+    lastListFeedback: document.getElementById("last-list-feedback"),
+
+    // Vendor verify & lists
+    verifyPinForm: document.getElementById("verify-pin-form"),
+    verifyPinInput: document.getElementById("verify-pin-input"),
+    verifyFeedback: document.getElementById("verify-feedback"),
+    vendorPendingOrders: document.getElementById("vendor-pending-orders"),
+    vendorListingsList: document.getElementById("vendor-listings-list"),
+
+    // My Orders
+    ordersGrid: document.getElementById("orders-grid"),
+
+    // Checkout Modal
+    checkoutModal: document.getElementById("checkout-modal"),
+    modalLockTimer: document.getElementById("modal-lock-timer"),
+    checkoutModalBody: document.getElementById("checkout-modal-body"),
+    btnCancelLock: document.getElementById("btn-cancel-lock"),
+    btnConfirmPay: document.getElementById("btn-confirm-pay"),
+
+    toastContainer: document.getElementById("toast-container"),
+  };
+
+  // ==================== HELPERS ====================
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const mm = String(mins).padStart(2, "0");
+    const ss = String(secs).padStart(2, "0");
+    if (hrs > 0) {
+      return `${hrs}:${mm}:${ss}`;
+    }
+    return `${mm}:${ss}`;
+  }
+
+  function calcDiscountPercent(orig, disc) {
+    if (!orig || orig <= 0 || disc >= orig) return 0;
+    return Math.round(((orig - disc) / orig) * 100);
+  }
+
+  function getVendorById(vendorId) {
+    return state.vendors.find((v) => v.id === vendorId) || null;
+  }
+
+  function getListingById(listingId) {
+    return state.listings.find((l) => l.id === listingId) || null;
+  }
+
+  function getUserActiveReservations() {
+    return state.reservations.filter(
+      (r) =>
+        r.deviceId === deviceId &&
+        (r.status === "locked" || r.status === "confirmed")
+    );
+  }
+
+  function generateUniquePickupPin() {
+    const used = new Set(
+      state.reservations
+        .filter((r) => r.status === "confirmed" && r.pickupPin)
+        .map((r) => r.pickupPin)
+    );
+    let pin;
+    let guard = 0;
+    do {
+      pin = String(Math.floor(1000 + Math.random() * 9000));
+      guard += 1;
+    } while (used.has(pin) && guard < 1000);
+    return pin;
+  }
+
+  function showToast(message, variant = "info") {
+    const toast = document.createElement("div");
+    toast.className = `toast ${variant === "warn" ? "warn" : variant === "error" ? "error" : ""}`;
+    toast.textContent = message;
+    els.toastContainer.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+    }, 3600);
+  }
+
+  // Deterministic SVG QR-style pass generator (21x21 matrix + 1-unit quiet zone)
+  function generateQrSvg(seedText) {
+    const size = 21;
+    const grid = Array.from({ length: size }, () => Array(size).fill(false));
+
+    function placeFinder(r0, c0) {
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 7; c++) {
+          const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+          const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+          grid[r0 + r][c0 + c] = isBorder || isCenter;
+        }
+      }
+    }
+
+    function isReserved(r, c) {
+      if (r <= 7 && c <= 7) return true;
+      if (r <= 7 && c >= size - 8) return true;
+      if (r >= size - 8 && c <= 7) return true;
+      if (r === 6 || c === 6) return true;
+      return false;
+    }
+
+    placeFinder(0, 0);
+    placeFinder(0, size - 7);
+    placeFinder(size - 7, 0);
+
+    // Timing strips
+    for (let i = 8; i < size - 8; i++) {
+      grid[6][i] = i % 2 === 0;
+      grid[i][6] = i % 2 === 0;
+    }
+
+    // Simple deterministic FNV-1a style hash stream
+    let h = 2166136261;
+    for (let i = 0; i < seedText.length; i++) {
+      h ^= seedText.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (isReserved(r, c)) continue;
+        h ^= (r * 31 + c * 17) & 0xff;
+        h = Math.imul(h, 16777619);
+        grid[r][c] = ((h >>> 0) % 10) < 5;
+      }
+    }
+
+    let rects = "";
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (grid[r][c]) {
+          rects += `<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#0F172A"/>`;
+        }
+      }
+    }
+
+    return `<svg viewBox="0 0 ${size + 2} ${size + 2}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-label="QR Pickup Pass">
+      <rect width="${size + 2}" height="${size + 2}" fill="#FFFFFF"/>
+      ${rects}
+    </svg>`;
+  }
+
+  // ==================== EXPIRATION & LOCK MAINTENANCE ====================
+  function sweepExpirations() {
+    const now = Date.now();
+    let changed = false;
+    const expiredLockIds = [];
+
+    // 1. Expire listings whose pickup window has closed
+    for (const listing of state.listings) {
+      if (listing.status === "active" && listing.expiresAt <= now) {
+        listing.status = "expired";
+        changed = true;
+      }
+    }
+
+    // 2. Release 5-minute locks that hit 00:00 (or whose underlying pickup window closed)
+    for (const res of state.reservations) {
+      if (
+        res.status === "locked" &&
+        (res.lockExpiresAt <= now || res.pickupExpiresAt <= now)
+      ) {
+        res.status = "expired";
+        const listing = getListingById(res.listingId);
+        if (listing && listing.status === "active" && listing.expiresAt > now) {
+          listing.stock += 1;
+        }
+        expiredLockIds.push(res.id);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      saveState(state);
+      if (
+        activeModalReservationId &&
+        expiredLockIds.includes(activeModalReservationId)
+      ) {
+        closeCheckoutModal();
+        showToast("5-minute checkout lock expired. Bag released back to stock.", "warn");
+      }
+    }
+
+    return changed;
+  }
+
+  // ==================== KPI RENDERING ====================
+  function renderKpis() {
+    const totalListedUnits = state.listings.reduce(
+      (sum, l) => sum + (Number(l.initialStock) || 0),
+      0
+    );
+    const collectedCount = state.reservations.filter(
+      (r) => r.status === "collected"
+    ).length;
+
+    const sellThroughPct =
+      totalListedUnits > 0
+        ? Math.min(100, Math.round((collectedCount / totalListedUnits) * 100))
+        : 0;
+
+    const listingsWithTime = state.listings.filter(
+      (l) => typeof l.listTimeSec === "number"
+    );
+    const avgListSec =
+      listingsWithTime.length > 0
+        ? listingsWithTime.reduce((sum, l) => sum + l.listTimeSec, 0) /
+          listingsWithTime.length
+        : 0;
+
+    const activeUserCount = getUserActiveReservations().length;
+
+    els.kpiSellThrough.textContent = `${sellThroughPct}%`;
+    els.kpiAvgListTime.textContent = `${avgListSec.toFixed(1)}s`;
+    els.kpiMealsRescued.textContent = String(collectedCount);
+    els.kpiActiveCap.textContent = `${activeUserCount} / ${MAX_ACTIVE_RESERVATIONS}`;
+
+    els.quotaCountText.textContent = `${activeUserCount} / ${MAX_ACTIVE_RESERVATIONS}`;
+    els.quotaStatusPill.classList.toggle(
+      "at-limit",
+      activeUserCount >= MAX_ACTIVE_RESERVATIONS
+    );
+
+    if (activeUserCount > 0) {
+      els.ordersBadge.textContent = String(activeUserCount);
+      els.ordersBadge.classList.remove("hidden");
+    } else {
+      els.ordersBadge.classList.add("hidden");
+    }
+  }
+
+  // ==================== CONSUMER FEED ====================
+  function renderConsumerFeed() {
+    const now = Date.now();
+    const activeLocks = state.reservations.filter(
+      (r) => r.deviceId === deviceId && r.status === "locked" && r.lockExpiresAt > now
+    );
+
+    if (activeLocks.length > 0 && !activeModalReservationId) {
+      const lock = activeLocks[0];
+      els.pendingLockBanner.classList.remove("hidden");
+      els.pendingLockBanner.innerHTML = `
+        <span>
+          <strong>Held Bag:</strong> ${escapeHtml(lock.title)} expires in
+          <strong data-lock-banner-timer="${lock.id}">${formatDuration(lock.lockExpiresAt - now)}</strong>
+        </span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" data-resume-lock="${lock.id}">Resume Checkout</button>
+          <button type="button" class="btn btn-outline-danger" data-release-lock="${lock.id}">Release</button>
+        </div>
+      `;
+    } else {
+      els.pendingLockBanner.classList.add("hidden");
+      els.pendingLockBanner.innerHTML = "";
+    }
+
+    const activeUserCount = getUserActiveReservations().length;
+    const atCap = activeUserCount >= MAX_ACTIVE_RESERVATIONS;
+
+    const filtered = state.listings
+      .filter((listing) => {
+        if (listing.status !== "active" || listing.expiresAt <= now) return false;
+        const vendor = getVendorById(listing.vendorId);
+        if (!vendor) return false;
+        if (vendor.distanceKm > filters.radiusKm) return false;
+        if (filters.dietary !== "All" && listing.dietary !== filters.dietary) return false;
+        if (filters.category !== "All" && listing.category !== filters.category) return false;
+        return true;
+      })
+      .map((listing) => ({
+        listing,
+        vendor: getVendorById(listing.vendorId),
+      }));
+
+    filtered.sort((a, b) => {
+      if (filters.sortBy === "closing") {
+        return a.listing.expiresAt - b.listing.expiresAt;
+      }
+      return a.vendor.distanceKm - b.vendor.distanceKm;
+    });
+
+    els.feedResultsCount.textContent = `Showing ${filtered.length} surplus bag${filtered.length === 1 ? "" : "s"} within ${filters.radiusKm.toFixed(1)} km`;
+
+    if (filtered.length === 0) {
+      els.listingsGrid.innerHTML = `
+        <div class="empty-state">
+          <h3>No surplus bags match your filters</h3>
+          <p>Try expanding your pickup radius slider up to 5.0 km, switching dietary filters, or adding a fresh listing in Vendor Portal.</p>
+          <button type="button" class="btn btn-outline" id="btn-clear-filters">Reset Feed Filters</button>
+        </div>
+      `;
+      const clearBtn = document.getElementById("btn-clear-filters");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", () => {
+          filters.radiusKm = 5.0;
+          filters.dietary = "All";
+          filters.category = "All";
+          filters.sortBy = "distance";
+          syncFilterControls();
+          renderConsumerFeed();
+        });
+      }
+      return;
+    }
+
+    els.listingsGrid.innerHTML = filtered
+      .map(({ listing, vendor }) => {
+        const discountPct = calcDiscountPercent(
+          listing.originalPrice,
+          listing.discountedPrice
+        );
+        const remainingMs = listing.expiresAt - now;
+        const isUrgent = remainingMs <= 20 * 60 * 1000;
+        const isVeg = listing.dietary === "Veg";
+        const stockOut = listing.stock <= 0;
+        const stockLow = listing.stock > 0 && listing.stock <= 2;
+
+        let btnText = "Reserve Bag";
+        if (stockOut) btnText = "Sold Out";
+        else if (atCap) btnText = "Limit Reached (2/2)";
+
+        return `
+          <article class="bag-card" data-listing-card="${listing.id}">
+            <div>
+              <div class="bag-card-top">
+                <div class="bag-badges">
+                  <span class="category-badge">${escapeHtml(listing.category)}</span>
+                  <span class="discount-badge">${discountPct}% OFF</span>
+                </div>
+                <span class="urgency-badge ${isUrgent ? "urgent" : ""}" data-listing-countdown="${listing.id}">
+                  Closes in ${formatDuration(remainingMs)}
+                </span>
+              </div>
+
+              <div class="bag-title-row">
+                <span class="diet-mark ${isVeg ? "veg" : "non-veg"}" title="${escapeHtml(listing.dietary)}"><span></span></span>
+                <h3>${escapeHtml(listing.title)}</h3>
+              </div>
+
+              <div class="bag-vendor-row">
+                <span class="vendor-name">${escapeHtml(vendor.name)}</span>
+                <span class="distance-tag">${vendor.distanceKm.toFixed(1)} km</span>
+              </div>
+              <div class="mini-row-sub">${escapeHtml(vendor.area)}</div>
+            </div>
+
+            <div class="bag-card-bottom">
+              <div class="price-block">
+                <div class="price-line">
+                  <span class="price-now">₹${listing.discountedPrice}</span>
+                  <span class="price-was">₹${listing.originalPrice}</span>
+                </div>
+                <span class="stock-label ${stockOut ? "out" : stockLow ? "low" : ""}">
+                  ${stockOut ? "0 bags left" : `${listing.stock} bag${listing.stock === 1 ? "" : "s"} left`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-reserve-id="${listing.id}"
+                ${stockOut || atCap ? "disabled" : ""}
+              >
+                ${btnText}
+              </button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function syncFilterControls() {
+    els.radiusSlider.value = String(filters.radiusKm);
+    els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
+    els.sortSelect.value = filters.sortBy;
+
+    els.dietaryChips.forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.diet === filters.dietary);
+    });
+    els.categoryChips.forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.cat === filters.category);
+    });
+  }
+
+  // ==================== 5-MINUTE LOCK & CHECKOUT MODAL ====================
+  function startReservationLock(listingId) {
+    const now = Date.now();
+    const activeCount = getUserActiveReservations().length;
+    if (activeCount >= MAX_ACTIVE_RESERVATIONS) {
+      showToast("Reservation limit reached (max 2 active unpaid/uncollected bags).", "error");
+      return;
+    }
+
+    const listing = getListingById(listingId);
+    if (!listing || listing.status !== "active" || listing.expiresAt <= now) {
+      showToast("Sorry, this listing has just expired.", "warn");
+      renderConsumerFeed();
+      return;
+    }
+
+    if (listing.stock <= 0) {
+      showToast("This surplus bag is currently sold out.", "warn");
+      renderConsumerFeed();
+      return;
+    }
+
+    const vendor = getVendorById(listing.vendorId);
+    listing.stock -= 1;
+
+    const reservation = {
+      id: `r-${now}-${Math.floor(Math.random() * 1000)}`,
+      deviceId,
+      listingId: listing.id,
+      vendorId: vendor.id,
+      title: listing.title,
+      vendorName: vendor.name,
+      area: vendor.area,
+      category: listing.category,
+      dietary: listing.dietary,
+      originalPrice: listing.originalPrice,
+      discountedPrice: listing.discountedPrice,
+      status: "locked",
+      pickupPin: null,
+      createdAt: now,
+      lockExpiresAt: now + LOCK_DURATION_MS,
+      pickupExpiresAt: listing.expiresAt,
+    };
+
+    state.reservations.unshift(reservation);
+    saveState(state);
+
+    renderKpis();
+    renderConsumerFeed();
+    renderVendorPortal();
+    openCheckoutModal(reservation.id);
+  }
+
+  function openCheckoutModal(reservationId) {
+    const res = state.reservations.find((r) => r.id === reservationId);
+    if (!res || res.status !== "locked") return;
+
+    activeModalReservationId = res.id;
+    const now = Date.now();
+    const isVeg = res.dietary === "Veg";
+    const savings = res.originalPrice - res.discountedPrice;
+
+    els.modalLockTimer.textContent = formatDuration(res.lockExpiresAt - now);
+    els.checkoutModalBody.innerHTML = `
+      <div class="modal-item-summary">
+        <div class="bag-badges">
+          <span class="category-badge">${escapeHtml(res.category)}</span>
+          <span class="diet-mark ${isVeg ? "veg" : "non-veg"}"><span></span></span>
+          <span class="mini-row-sub">${escapeHtml(res.dietary)}</span>
+        </div>
+        <h3>${escapeHtml(res.title)}</h3>
+        <div class="mini-row-sub">${escapeHtml(res.vendorName)} • ${escapeHtml(res.area)}</div>
+      </div>
+
+      <div class="modal-price-breakdown">
+        <div class="breakdown-row">
+          <span>Original Retail Value</span>
+          <span>₹${res.originalPrice}</span>
+        </div>
+        <div class="breakdown-row">
+          <span>SaveBite Surplus Discount</span>
+          <span style="color:var(--emerald-dark);font-weight:700;">-₹${savings}</span>
+        </div>
+        <div class="breakdown-row total">
+          <span>Total Due</span>
+          <span>₹${res.discountedPrice}</span>
+        </div>
+      </div>
+
+      <p class="modal-note">
+        1 bag is locked exclusively for <strong>${escapeHtml(deviceId)}</strong>. If the timer hits 00:00 or you cancel, it returns immediately to live inventory.
+      </p>
+    `;
+
+    els.checkoutModal.classList.remove("hidden");
+  }
+
+  function closeCheckoutModal() {
+    activeModalReservationId = null;
+    els.checkoutModal.classList.add("hidden");
+  }
+
+  function releaseReservationLock(reservationId, reason = "cancelled") {
+    const res = state.reservations.find((r) => r.id === reservationId);
+    if (!res || res.status !== "locked") {
+      closeCheckoutModal();
+      return;
+    }
+
+    res.status = reason === "expired" ? "expired" : "cancelled";
+    const listing = getListingById(res.listingId);
+    if (listing && listing.status === "active" && listing.expiresAt > Date.now()) {
+      listing.stock += 1;
+    }
+
+    saveState(state);
+    closeCheckoutModal();
+    renderKpis();
+    renderConsumerFeed();
+    renderVendorPortal();
+    renderOrders();
+
+    showToast("Reservation cancelled — 1 bag released back to stock.", "info");
+  }
+
+  function confirmAndPayReservation(reservationId) {
+    const now = Date.now();
+    const res = state.reservations.find((r) => r.id === reservationId);
+    if (!res || res.status !== "locked") {
+      closeCheckoutModal();
+      return;
+    }
+
+    if (res.lockExpiresAt <= now || res.pickupExpiresAt <= now) {
+      sweepExpirations();
+      renderKpis();
+      renderConsumerFeed();
+      renderVendorPortal();
+      renderOrders();
+      return;
+    }
+
+    const pin = generateUniquePickupPin();
+    res.status = "confirmed";
+    res.paidAt = now;
+    res.pickupPin = pin;
+
+    saveState(state);
+    closeCheckoutModal();
+    renderKpis();
+    renderConsumerFeed();
+    renderVendorPortal();
+    renderOrders();
+
+    showToast(`Confirmed! Your Pickup PIN is ${pin}.`, "info");
+    switchTab("orders");
+  }
+
+  // ==================== MY ORDERS VIEW ====================
+  function renderOrders() {
+    const now = Date.now();
+    const userOrders = state.reservations.filter(
+      (r) => r.deviceId === deviceId && r.status !== "cancelled" && r.status !== "expired"
+    );
+
+    if (userOrders.length === 0) {
+      els.ordersGrid.innerHTML = `
+        <div class="empty-state">
+          <h3>No active pickup passes yet</h3>
+          <p>Reserve a surplus bag from the Consumer Feed to generate your 4-digit Pickup PIN and QR Pass.</p>
+          <button type="button" class="btn btn-primary" id="btn-go-feed">Browse Surplus Bags</button>
+        </div>
+      `;
+      const goBtn = document.getElementById("btn-go-feed");
+      if (goBtn) {
+        goBtn.addEventListener("click", () => switchTab("consumer"));
+      }
+      return;
+    }
+
+    els.ordersGrid.innerHTML = userOrders
+      .map((order) => {
+        const isLocked = order.status === "locked";
+        const isCollected = order.status === "collected";
+        const isVeg = order.dietary === "Veg";
+
+        if (isLocked) {
+          return `
+            <article class="order-pass-card">
+              <div class="order-pass-header">
+                <span class="status-pill urgent">Pending Checkout</span>
+                <span class="urgency-badge urgent" data-order-countdown="${order.id}">
+                  Lock: ${formatDuration(order.lockExpiresAt - now)}
+                </span>
+              </div>
+              <div class="order-pass-body">
+                <div class="order-info">
+                  <div class="bag-badges" style="margin-bottom:6px;">
+                    <span class="diet-mark ${isVeg ? "veg" : "non-veg"}"><span></span></span>
+                    <span class="category-badge">${escapeHtml(order.category)}</span>
+                  </div>
+                  <h3>${escapeHtml(order.title)}</h3>
+                  <div class="order-vendor">${escapeHtml(order.vendorName)}</div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                    <button type="button" class="btn btn-primary" data-resume-lock="${order.id}">Complete Payment (₹${order.discountedPrice})</button>
+                    <button type="button" class="btn btn-outline-danger" data-release-lock="${order.id}">Cancel</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          `;
+        }
+
+        const qrSvg = generateQrSvg(`${order.id}:${order.pickupPin}:${order.deviceId}`);
+        const statusClass = isCollected ? "collected" : "active";
+        const statusLabel = isCollected ? "Collected" : "Ready for Pickup";
+        const pickupExpired = !isCollected && order.pickupExpiresAt <= now;
+
+        return `
+          <article class="order-pass-card ${isCollected ? "collected" : ""}">
+            <div class="order-pass-header">
+              <span class="status-pill ${statusClass}">${statusLabel}</span>
+              <span class="mini-row-sub">Paid ₹${order.discountedPrice} (Saved ₹${order.originalPrice - order.discountedPrice})</span>
+            </div>
+            <div class="order-pass-body">
+              <div class="order-info">
+                <div class="bag-badges" style="margin-bottom:6px;">
+                  <span class="diet-mark ${isVeg ? "veg" : "non-veg"}"><span></span></span>
+                  <span class="category-badge">${escapeHtml(order.category)}</span>
+                </div>
+                <h3>${escapeHtml(order.title)}</h3>
+                <div class="order-vendor">${escapeHtml(order.vendorName)} • ${escapeHtml(order.area)}</div>
+
+                <div class="pickup-pin-box">
+                  <span>4-Digit Pickup PIN</span>
+                  <strong>${escapeHtml(order.pickupPin)}</strong>
+                </div>
+              </div>
+
+              <div class="qr-pass-box">
+                ${qrSvg}
+                <span class="qr-caption">SB-${escapeHtml(order.pickupPin)}</span>
+              </div>
+            </div>
+            <div class="order-pass-footer">
+              <span>Order #${escapeHtml(order.id.slice(-6).toUpperCase())}</span>
+              ${
+                isCollected
+                  ? `<span>Verified &amp; collected at counter</span>`
+                  : pickupExpired
+                  ? `<span style="color:var(--amber-dark);font-weight:700;">Window closed — verify with vendor</span>`
+                  : `<span data-order-countdown="${order.id}">Pickup closes in ${formatDuration(order.pickupExpiresAt - now)}</span>`
+              }
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  // ==================== VENDOR PORTAL ====================
+  function getActiveVendor() {
+    let vendor = getVendorById(state.activeVendorId);
+    if (!vendor && state.vendors.length > 0) {
+      vendor = state.vendors[0];
+      state.activeVendorId = vendor.id;
+      saveState(state);
+    }
+    return vendor;
+  }
+
+  function renderVendorPortal() {
+    const vendor = getActiveVendor();
+    if (!vendor) return;
+    const now = Date.now();
+
+    els.activeVendorName.textContent = vendor.name;
+    els.activeVendorPinBadge.textContent = `Admin PIN: ${vendor.adminPin}`;
+    els.activeVendorMeta.textContent = `${vendor.area} • ${vendor.distanceKm.toFixed(1)} km • ${vendor.categoryFocus}`;
+
+    // Render quick demo PIN chips
+    els.demoPinHints.innerHTML =
+      `<span>Quick-switch store PINs:</span>` +
+      state.vendors
+        .map(
+          (v) => `
+          <button
+            type="button"
+            class="pin-hint-chip ${v.id === vendor.id ? "active" : ""}"
+            data-switch-vendor-pin="${escapeHtml(v.adminPin)}"
+          >
+            ${escapeHtml(v.adminPin)} — ${escapeHtml(v.name)}
+          </button>
+        `
+        )
+        .join("");
+
+    // Pending pickups for active vendor
+    const pendingOrders = state.reservations.filter(
+      (r) => r.vendorId === vendor.id && r.status === "confirmed"
+    );
+
+    if (pendingOrders.length === 0) {
+      els.vendorPendingOrders.innerHTML = `<div class="mini-row-sub">No pending customer pickups for ${escapeHtml(vendor.name)} right now.</div>`;
+    } else {
+      els.vendorPendingOrders.innerHTML = pendingOrders
+        .map(
+          (o) => `
+          <div class="mini-row-card">
+            <div>
+              <div class="mini-row-title">${escapeHtml(o.title)}</div>
+              <div class="mini-row-sub">Customer ${escapeHtml(o.deviceId)} • Paid ₹${o.discountedPrice}</div>
+            </div>
+            <span class="status-pill urgent">Awaiting PIN</span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    // Active & recent listings for active vendor
+    const vendorListings = state.listings.filter((l) => l.vendorId === vendor.id);
+    if (vendorListings.length === 0) {
+      els.vendorListingsList.innerHTML = `<div class="mini-row-sub">No surplus bags listed for this store yet. Use the 30-Second Quick List!</div>`;
+    } else {
+      els.vendorListingsList.innerHTML = vendorListings
+        .map((l) => {
+          const isExpired = l.status === "expired" || l.expiresAt <= now;
+          const remaining = l.expiresAt - now;
+          let pillHtml;
+          if (isExpired) {
+            pillHtml = `<span class="status-pill expired">Expired</span>`;
+          } else if (l.stock <= 0) {
+            pillHtml = `<span class="status-pill collected">Sold Out</span>`;
+          } else {
+            pillHtml = `<span class="status-pill ${remaining <= 20 * 60 * 1000 ? "urgent" : "active"}" data-vendor-listing-countdown="${l.id}">${formatDuration(remaining)}</span>`;
+          }
+
+          return `
+            <div class="mini-row-card">
+              <div>
+                <div class="mini-row-title">${escapeHtml(l.title)}</div>
+                <div class="mini-row-sub">
+                  ${l.stock}/${l.initialStock} left • ₹${l.discountedPrice} (was ₹${l.originalPrice}) • Listed in ${l.listTimeSec.toFixed(1)}s
+                </div>
+              </div>
+              ${pillHtml}
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  // Quick-list speed timer
+  function ensureQuickListTimerStarted() {
+    if (quickListStartMs !== null) return;
+    quickListStartMs = performance.now();
+    els.listSpeedMeter.classList.add("active");
+    if (quickListStopwatchInterval) clearInterval(quickListStopwatchInterval);
+    quickListStopwatchInterval = setInterval(() => {
+      if (quickListStartMs === null) return;
+      const elapsed = (performance.now() - quickListStartMs) / 1000;
+      els.listTimerDisplay.textContent = `Listing: ${elapsed.toFixed(1)}s`;
+      els.listSpeedMeter.classList.toggle("warning", elapsed > 30);
+    }, 100);
+  }
+
+  function resetQuickListTimer() {
+    quickListStartMs = null;
+    if (quickListStopwatchInterval) {
+      clearInterval(quickListStopwatchInterval);
+      quickListStopwatchInterval = null;
+    }
+    els.listSpeedMeter.classList.remove("active", "warning");
+    els.listTimerDisplay.textContent = "Ready (0.0s)";
+  }
+
+  function updateDiscountPreview() {
+    const orig = Number(els.qlOrigPrice.value) || 0;
+    const disc = Number(els.qlDiscPrice.value) || 0;
+    if (orig <= 0 || disc <= 0 || disc >= orig) {
+      els.discountPercentBadge.textContent = "Invalid";
+      els.discountPercentBadge.classList.add("invalid");
+      els.discountSavingsText.textContent = "Discounted price must be lower than original";
+      return;
+    }
+    const pct = calcDiscountPercent(orig, disc);
+    els.discountPercentBadge.textContent = `${pct}% OFF`;
+    els.discountPercentBadge.classList.remove("invalid");
+    els.discountSavingsText.textContent = `Customer saves ₹${orig - disc}`;
+  }
+
+  function applyQuickPreset(presetKey) {
+    ensureQuickListTimerStarted();
+    const presets = {
+      bakery: {
+        title: "Bakery Assortment Surprise Bag",
+        category: "Bakery",
+        dietary: "Veg",
+        qty: 4,
+        orig: 260,
+        disc: 90,
+      },
+      meal: {
+        title: "Evening Homestyle Meal Box",
+        category: "Full Meals",
+        dietary: "Veg",
+        qty: 5,
+        orig: 220,
+        disc: 85,
+      },
+      snacks: {
+        title: "Artisan Cafe Snacks Pack",
+        category: "Bakery",
+        dietary: "Veg",
+        qty: 6,
+        orig: 180,
+        disc: 70,
+      },
+    };
+    const p = presets[presetKey];
+    if (!p) return;
+
+    els.qlTitle.value = p.title;
+    els.qlCategory.value = p.category;
+    setQuickListDietary(p.dietary);
+    els.qlQty.value = String(p.qty);
+    els.qlOrigPrice.value = String(p.orig);
+    els.qlDiscPrice.value = String(p.disc);
+    updateDiscountPreview();
+  }
+
+  function setQuickListDietary(val) {
+    quickListDietary = val;
+    els.qlDietVeg.classList.toggle("active", val === "Veg");
+    els.qlDietNonVeg.classList.toggle("active", val === "Non-Veg");
+  }
+
+  // ==================== TAB NAVIGATION ====================
+  function switchTab(tabKey) {
+    activeTab = tabKey;
+    els.tabButtons.forEach((btn) => {
+      const isActive = btn.dataset.tab === tabKey;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-selected", String(isActive));
+    });
+    els.viewPanels.forEach((panel) => {
+      panel.classList.toggle("active", panel.id === `view-${tabKey}`);
+    });
+
+    if (tabKey === "consumer") renderConsumerFeed();
+    if (tabKey === "vendor") renderVendorPortal();
+    if (tabKey === "orders") renderOrders();
+  }
+
+  // ==================== 1-SECOND SURGICAL TICKER ====================
+  function tickEverySecond() {
+    const expiredSomething = sweepExpirations();
+    if (expiredSomething) {
+      renderKpis();
+      renderConsumerFeed();
+      renderVendorPortal();
+      renderOrders();
+      return;
+    }
+
+    const now = Date.now();
+
+    // Update feed listing countdowns in place
+    document.querySelectorAll("[data-listing-countdown]").forEach((el) => {
+      const id = el.getAttribute("data-listing-countdown");
+      const listing = getListingById(id);
+      if (!listing) return;
+      const rem = listing.expiresAt - now;
+      el.textContent = `Closes in ${formatDuration(rem)}`;
+      el.classList.toggle("urgent", rem <= 20 * 60 * 1000);
+    });
+
+    // Update vendor listing countdowns in place
+    document.querySelectorAll("[data-vendor-listing-countdown]").forEach((el) => {
+      const id = el.getAttribute("data-vendor-listing-countdown");
+      const listing = getListingById(id);
+      if (!listing) return;
+      const rem = listing.expiresAt - now;
+      el.textContent = formatDuration(rem);
+    });
+
+    // Update active modal countdown
+    if (activeModalReservationId) {
+      const res = state.reservations.find((r) => r.id === activeModalReservationId);
+      if (res && res.status === "locked") {
+        els.modalLockTimer.textContent = formatDuration(res.lockExpiresAt - now);
+      }
+    }
+
+    // Update pending lock banner timer
+    document.querySelectorAll("[data-lock-banner-timer]").forEach((el) => {
+      const id = el.getAttribute("data-lock-banner-timer");
+      const res = state.reservations.find((r) => r.id === id);
+      if (res && res.status === "locked") {
+        el.textContent = formatDuration(res.lockExpiresAt - now);
+      }
+    });
+
+    // Update order card countdowns
+    document.querySelectorAll("[data-order-countdown]").forEach((el) => {
+      const id = el.getAttribute("data-order-countdown");
+      const order = state.reservations.find((r) => r.id === id);
+      if (!order) return;
+      if (order.status === "locked") {
+        el.textContent = `Lock: ${formatDuration(order.lockExpiresAt - now)}`;
+      } else if (order.status === "confirmed") {
+        const rem = order.pickupExpiresAt - now;
+        el.textContent =
+          rem > 0
+            ? `Pickup closes in ${formatDuration(rem)}`
+            : "Window closed — verify with vendor";
+      }
+    });
+  }
+
+  // ==================== EVENT LISTENERS ====================
+  function bindEvents() {
+    // Role tabs
+    els.tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Reset Demo Data
+    els.btnResetDemo.addEventListener("click", () => {
+      state = buildSeedState();
+      saveState(state);
+      closeCheckoutModal();
+      resetQuickListTimer();
+      setQuickListDietary("Veg");
+      quickListWindowSec = 1800;
+      els.windowButtons.forEach((b) =>
+        b.classList.toggle("active", Number(b.dataset.windowSec) === 1800)
+      );
+      els.newStorePanel.classList.add("hidden");
+      filters.radiusKm = 5.0;
+      filters.dietary = "All";
+      filters.category = "All";
+      filters.sortBy = "distance";
+      syncFilterControls();
+      els.verifyFeedback.classList.add("hidden");
+      els.lastListFeedback.classList.add("hidden");
+      renderKpis();
+      renderConsumerFeed();
+      renderVendorPortal();
+      renderOrders();
+      showToast("Demo data reset to fresh Kanpur stores & listings.", "info");
+    });
+
+    // Consumer Filters
+    els.radiusSlider.addEventListener("input", (e) => {
+      filters.radiusKm = Number(e.target.value);
+      els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
+      renderConsumerFeed();
+    });
+
+    els.dietaryChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        filters.dietary = chip.dataset.diet;
+        syncFilterControls();
+        renderConsumerFeed();
+      });
+    });
+
+    els.categoryChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        filters.category = chip.dataset.cat;
+        syncFilterControls();
+        renderConsumerFeed();
+      });
+    });
+
+    els.sortSelect.addEventListener("change", (e) => {
+      filters.sortBy = e.target.value;
+      renderConsumerFeed();
+    });
+
+    // Delegate Reserve Bag clicks in Feed
+    els.listingsGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-reserve-id]");
+      if (!btn) return;
+      startReservationLock(btn.getAttribute("data-reserve-id"));
+    });
+
+    // Delegate Resume / Release Lock in Banner & Orders
+    document.body.addEventListener("click", (e) => {
+      const resumeBtn = e.target.closest("[data-resume-lock]");
+      if (resumeBtn) {
+        openCheckoutModal(resumeBtn.getAttribute("data-resume-lock"));
+        return;
+      }
+      const releaseBtn = e.target.closest("[data-release-lock]");
+      if (releaseBtn) {
+        releaseReservationLock(releaseBtn.getAttribute("data-release-lock"), "cancelled");
+      }
+    });
+
+    // Checkout Modal Buttons
+    els.btnCancelLock.addEventListener("click", () => {
+      if (activeModalReservationId) {
+        releaseReservationLock(activeModalReservationId, "cancelled");
+      }
+    });
+
+    els.btnConfirmPay.addEventListener("click", () => {
+      if (activeModalReservationId) {
+        confirmAndPayReservation(activeModalReservationId);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeModalReservationId) {
+        releaseReservationLock(activeModalReservationId, "cancelled");
+      }
+    });
+
+    // Vendor Store Switcher
+    els.vendorPinForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const enteredPin = els.vendorAdminPinInput.value.trim();
+      const matched = state.vendors.find((v) => v.adminPin === enteredPin);
+      if (!matched) {
+        showToast(`No store found with Admin PIN "${enteredPin}".`, "error");
+        return;
+      }
+      state.activeVendorId = matched.id;
+      saveState(state);
+      els.vendorAdminPinInput.value = "";
+      els.verifyFeedback.classList.add("hidden");
+      renderVendorPortal();
+      showToast(`Switched to ${matched.name} (PIN ${matched.adminPin}).`, "info");
+    });
+
+    els.demoPinHints.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-switch-vendor-pin]");
+      if (!chip) return;
+      const pin = chip.getAttribute("data-switch-vendor-pin");
+      const matched = state.vendors.find((v) => v.adminPin === pin);
+      if (!matched) return;
+      state.activeVendorId = matched.id;
+      saveState(state);
+      els.verifyFeedback.classList.add("hidden");
+      renderVendorPortal();
+      showToast(`Active store: ${matched.name}`, "info");
+    });
+
+    // Create New Store Drawer
+    els.btnOpenNewStore.addEventListener("click", () => {
+      els.newStorePanel.classList.remove("hidden");
+      els.newStoreName.focus();
+    });
+
+    els.btnCloseNewStore.addEventListener("click", () => {
+      els.newStorePanel.classList.add("hidden");
+    });
+
+    els.newStoreForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = els.newStoreName.value.trim();
+      const area = els.newStoreArea.value.trim();
+      const distanceKm = Number(els.newStoreDistance.value);
+      const adminPin = els.newStorePin.value.trim();
+
+      if (!/^\d{4}$/.test(adminPin)) {
+        showToast("Admin PIN must be exactly 4 digits.", "error");
+        return;
+      }
+      if (state.vendors.some((v) => v.adminPin === adminPin)) {
+        showToast(`Admin PIN ${adminPin} is already used by another store.`, "error");
+        return;
+      }
+
+      const newVendor = {
+        id: `v-${Date.now()}`,
+        name,
+        area,
+        distanceKm: Math.min(5, Math.max(0.2, distanceKm || 1.5)),
+        categoryFocus: "Bakery & Meals",
+        adminPin,
+      };
+
+      state.vendors.push(newVendor);
+      state.activeVendorId = newVendor.id;
+      saveState(state);
+
+      els.newStoreForm.reset();
+      els.newStoreDistance.value = "1.8";
+      els.newStorePanel.classList.add("hidden");
+      renderVendorPortal();
+      showToast(`Created ${newVendor.name} (Admin PIN: ${adminPin})!`, "info");
+    });
+
+    // Quick List Form Interactions & Stopwatch
+    els.quickListForm.addEventListener("focusin", ensureQuickListTimerStarted);
+    els.quickListForm.addEventListener("input", () => {
+      ensureQuickListTimerStarted();
+      updateDiscountPreview();
+    });
+
+    els.presetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => applyQuickPreset(btn.dataset.preset));
+    });
+
+    els.qlDietVeg.addEventListener("click", () => {
+      ensureQuickListTimerStarted();
+      setQuickListDietary("Veg");
+    });
+
+    els.qlDietNonVeg.addEventListener("click", () => {
+      ensureQuickListTimerStarted();
+      setQuickListDietary("Non-Veg");
+    });
+
+    els.windowButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ensureQuickListTimerStarted();
+        quickListWindowSec = Number(btn.dataset.windowSec);
+        els.windowButtons.forEach((b) =>
+          b.classList.toggle("active", b === btn)
+        );
+      });
+    });
+
+    els.quickListForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const vendor = getActiveVendor();
+      if (!vendor) return;
+
+      const title = els.qlTitle.value.trim();
+      const category = els.qlCategory.value;
+      const qty = Math.max(1, parseInt(els.qlQty.value, 10) || 1);
+      const origPrice = Number(els.qlOrigPrice.value);
+      const discPrice = Number(els.qlDiscPrice.value);
+
+      if (!title) {
+        showToast("Please enter a surplus bag title.", "error");
+        return;
+      }
+      if (discPrice <= 0 || origPrice <= 0 || discPrice >= origPrice) {
+        showToast("Discounted price must be greater than ₹0 and less than Original price.", "error");
+        return;
+      }
+
+      const elapsedSecRaw =
+        quickListStartMs !== null
+          ? (performance.now() - quickListStartMs) / 1000
+          : 1.5;
+      const listTimeSec = Number(Math.max(0.8, elapsedSecRaw).toFixed(1));
+      const now = Date.now();
+
+      const newListing = {
+        id: `l-${now}`,
+        vendorId: vendor.id,
+        title,
+        category,
+        dietary: quickListDietary,
+        originalPrice: origPrice,
+        discountedPrice: discPrice,
+        stock: qty,
+        initialStock: qty,
+        createdAt: now,
+        expiresAt: now + quickListWindowSec * 1000,
+        listTimeSec,
+        status: "active",
+      };
+
+      state.listings.unshift(newListing);
+      saveState(state);
+      resetQuickListTimer();
+
+      els.lastListFeedback.classList.remove("hidden");
+      els.lastListFeedback.textContent =
+        listTimeSec <= 30
+          ? `Published in ${listTimeSec.toFixed(1)}s — under 30s target!`
+          : `Published in ${listTimeSec.toFixed(1)}s`;
+
+      els.qlTitle.value = "";
+      renderKpis();
+      renderConsumerFeed();
+      renderVendorPortal();
+      showToast(
+        `Listed "${title}" (${qty} bags, ${quickListWindowSec === 10 ? "10s expiry test" : `${quickListWindowSec / 60}m window`})!`,
+        "info"
+      );
+    });
+
+    // Vendor Order Verification (4-digit Pickup PIN)
+    els.verifyPinForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const vendor = getActiveVendor();
+      if (!vendor) return;
+
+      const pin = els.verifyPinInput.value.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        els.verifyFeedback.className = "verify-feedback error";
+        els.verifyFeedback.textContent = "Please enter a valid 4-digit Pickup PIN.";
+        els.verifyFeedback.classList.remove("hidden");
+        return;
+      }
+
+      const matchingActive = state.reservations.find(
+        (r) => r.pickupPin === pin && r.status === "confirmed"
+      );
+
+      if (!matchingActive) {
+        const alreadyCollected = state.reservations.find(
+          (r) => r.pickupPin === pin && r.status === "collected"
+        );
+        els.verifyFeedback.className = "verify-feedback error";
+        els.verifyFeedback.textContent = alreadyCollected
+          ? `PIN ${pin} was already verified and collected.`
+          : `No active pickup found for PIN ${pin}.`;
+        els.verifyFeedback.classList.remove("hidden");
+        return;
+      }
+
+      if (matchingActive.vendorId !== vendor.id) {
+        const targetVendor = getVendorById(matchingActive.vendorId);
+        els.verifyFeedback.className = "verify-feedback error";
+        els.verifyFeedback.textContent = targetVendor
+          ? `PIN ${pin} belongs to ${targetVendor.name} (Store PIN: ${targetVendor.adminPin}). Switch store above to verify.`
+          : `PIN ${pin} belongs to another store.`;
+        els.verifyFeedback.classList.remove("hidden");
+        return;
+      }
+
+      matchingActive.status = "collected";
+      matchingActive.collectedAt = Date.now();
+      saveState(state);
+
+      els.verifyPinInput.value = "";
+      els.verifyFeedback.className = "verify-feedback success";
+      els.verifyFeedback.textContent = `Verified! "${matchingActive.title}" marked as Collected.`;
+      els.verifyFeedback.classList.remove("hidden");
+
+      renderKpis();
+      renderVendorPortal();
+      renderOrders();
+      showToast(`Order PIN ${pin} collected! Sell-Through Rate updated.`, "info");
+    });
+  }
+
+  // ==================== INIT ====================
+  function init() {
+    els.deviceIdDisplay.textContent = deviceId;
+    els.ordersDeviceId.textContent = deviceId;
+
+    sweepExpirations();
+    syncFilterControls();
+    updateDiscountPreview();
+    renderKpis();
+    renderConsumerFeed();
+    renderVendorPortal();
+    renderOrders();
+    bindEvents();
+
+    // Resume checkout modal automatically if a locked reservation is still active on load
+    const now = Date.now();
+    const existingLock = state.reservations.find(
+      (r) => r.deviceId === deviceId && r.status === "locked" && r.lockExpiresAt > now
+    );
+    if (existingLock) {
+      openCheckoutModal(existingLock.id);
+    }
+
+    setInterval(tickEverySecond, 1000);
+  }
+
+  init();
+})();
