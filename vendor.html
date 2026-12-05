@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaveBite — Vendor Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-portal="vendor">
+  <div class="app-shell">
+    <!-- Top Header & Live KPI Strip -->
+    <header class="top-header">
+      <div class="header-main container">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="36" height="36" rx="10" fill="#10B981" />
+              <path d="M11 22.5C11 16.2 15.6 11 22.8 10.2C23.5 10.1 24.1 10.7 24 11.4C23.2 18.6 18 23.2 11.7 23.2C11.3 23.2 11 22.9 11 22.5Z" fill="#FFFFFF" />
+              <path d="M11.5 23.5C14.5 20.5 18.2 17.6 21.8 15.2" stroke="#10B981" stroke-width="2" stroke-linecap="round" />
+              <circle cx="25.5" cy="24.5" r="4.5" fill="#F59E0B" />
+              <path d="M24 24.5L25.1 25.6L27.3 23.4" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">SaveBite</span>
+            <span class="brand-loc" id="brand-loc">Vendor Operations Portal</span>
+          </div>
+        </div>
+
+        <div class="portal-role-badge" aria-label="Current Portal">
+          <svg class="tab-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v2a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm0 8a1 1 0 011-1h10a1 1 0 011 1v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5zm4 2a1 1 0 100 2h4a1 1 0 100-2H8z" clip-rule="evenodd" />
+          </svg>
+          Vendor Portal
+        </div>
+
+        <div class="header-actions">
+          <span class="auth-user-badge hidden" id="auth-user-badge"></span>
+          <button type="button" class="btn-auth" id="btn-auth-open">Connect / Sign In</button>
+          <button type="button" class="btn-auth-out hidden" id="btn-auth-signout">Sign Out</button>
+          <a class="btn-portal-switch" href="consumer.html" title="Open the Consumer Portal">
+            &larr; Consumer Portal
+          </a>
+          <button class="btn-reset" id="btn-reset-demo" type="button" title="Reset local stores, listings, and orders">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+            </svg>
+            Reset Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Live KPI Metrics Strip -->
+      <div class="kpi-strip">
+        <div class="container kpi-grid">
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Sell-Through Rate</span>
+            <span class="kpi-value" id="kpi-sell-through">0%</span>
+          </div>
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Avg Time-to-List</span>
+            <span class="kpi-value" id="kpi-avg-list-time">0.0s</span>
+          </div>
+          <div class="kpi-item kpi-card-item" title="Percentage of consumers with more than 2 completed (collected) orders">
+            <span class="kpi-label">Repeat Usage</span>
+            <span class="kpi-value kpi-amber" id="kpi-repeat-usage">0%</span>
+          </div>
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Meals Rescued</span>
+            <span class="kpi-value kpi-emerald" id="kpi-meals-rescued">0</span>
+          </div>
+          <div class="kpi-item kpi-card-item kpi-hide-sm">
+            <span class="kpi-label">Active Bag Cap</span>
+            <span class="kpi-value" id="kpi-active-cap">0 / 5</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Vendor Portal Content -->
+    <main class="main-content container">
+      <section class="view-panel active" id="view-vendor" aria-label="Vendor Portal Workspace">
+        <!-- Store Auth / Switcher Command Banner -->
+        <div class="vendor-auth-card">
+          <div class="vendor-auth-info">
+            <div class="vendor-eyebrow-row">
+              <span class="section-eyebrow">Active Vendor Storefront</span>
+              <span class="pin-badge" id="active-vendor-pin-badge">Admin PIN: 1234</span>
+            </div>
+            <div class="active-vendor-heading">
+              <div class="store-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l1-5h16l1 5" />
+                  <path d="M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9" />
+                  <path d="M9 20v-6h6v6" />
+                </svg>
+              </div>
+              <div>
+                <h2 id="active-vendor-name">Swaroop Nagar Artisan Bakery</h2>
+                <p class="vendor-submeta" id="active-vendor-meta">Swaroop Nagar • 0.4 km • Bakery</p>
+              </div>
+            </div>
+            <div class="vendor-mini-stats" id="vendor-mini-stats">
+              <div class="v-stat">
+                <span>Live Bags</span>
+                <strong id="v-stat-live">0</strong>
+              </div>
+              <div class="v-stat">
+                <span>Pending Pickups</span>
+                <strong id="v-stat-pending">0</strong>
+              </div>
+              <div class="v-stat">
+                <span>Collected Here</span>
+                <strong id="v-stat-collected">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="vendor-auth-controls">
+            <form class="pin-switch-form" id="vendor-pin-form">
+              <label for="vendor-admin-pin-input" class="sr-only">Enter 4-digit Store Admin PIN</label>
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                pattern="\d{4}"
+                id="vendor-admin-pin-input"
+                placeholder="Store PIN (e.g. 1234)"
+                class="text-input pin-input-sm"
+                required
+              />
+              <button type="submit" class="btn btn-primary">Switch Store</button>
+            </form>
+            <button type="button" class="btn btn-glass" id="btn-open-new-store">
+              + Create New Store
+            </button>
+          </div>
+
+          <div class="demo-pin-hints" id="demo-pin-hints"></div>
+        </div>
+
+        <!-- Create New Store Drawer (Collapsed by default) -->
+        <div class="new-store-panel hidden" id="new-store-panel">
+          <div class="panel-header">
+            <h3>Register New Food Store</h3>
+            <button type="button" class="btn-icon-close" id="btn-close-new-store" aria-label="Close new store form">&times;</button>
+          </div>
+          <form id="new-store-form" class="new-store-grid">
+            <div class="form-field">
+              <label for="new-store-name">Store Name</label>
+              <input type="text" id="new-store-name" class="text-input" placeholder="e.g., Bandra Artisan Bakery" required />
+            </div>
+            <div class="form-field">
+              <label for="new-store-area">Locality / Area</label>
+              <input type="text" id="new-store-area" class="text-input" placeholder="e.g., Bandra West, Mumbai" required />
+            </div>
+            <div class="form-field">
+              <label for="new-store-distance">Distance (km)</label>
+              <input type="number" id="new-store-distance" class="text-input" min="0.2" max="10.0" step="0.1" value="1.8" required />
+            </div>
+            <div class="form-field">
+              <label for="new-store-pin">Custom 4-Digit Admin PIN</label>
+              <input type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" id="new-store-pin" class="text-input" placeholder="e.g., 5678" required />
+            </div>
+            <div class="form-actions-inline">
+              <button type="submit" class="btn btn-primary">Create &amp; Enter Store</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="vendor-workspace-grid">
+          <!-- Left Column: 30-Second Quick Listing Form -->
+          <div class="portal-card portal-card-featured">
+            <div class="portal-card-header">
+              <div class="portal-title-group">
+                <span class="portal-icon-badge emerald" aria-hidden="true">⚡</span>
+                <div>
+                  <h3>30-Second Quick List</h3>
+                  <p>Publish surplus bags before closing time.</p>
+                </div>
+              </div>
+              <div class="speed-meter-wrap">
+                <div class="list-speed-meter" id="list-speed-meter" title="Measures elapsed seconds from form interaction to submission">
+                  <span class="speed-dot"></span>
+                  <span id="list-timer-display">Ready (0.0s)</span>
+                </div>
+                <button type="button" class="btn-timer-reset" id="btn-reset-list-timer" title="Reset listing stopwatch">Reset</button>
+              </div>
+            </div>
+
+            <!-- One-Click Presets -->
+            <div class="preset-row">
+              <span class="preset-label">One-Click Presets:</span>
+              <div class="preset-buttons">
+                <button type="button" class="preset-btn" data-preset="bakery">Bakery Assortment</button>
+                <button type="button" class="preset-btn" data-preset="meal">Evening Meal Box</button>
+                <button type="button" class="preset-btn" data-preset="snacks">Cafe Snacks</button>
+              </div>
+            </div>
+
+            <form id="quick-list-form" class="quick-form">
+              <div class="form-field">
+                <label for="ql-title">Surplus Bag Title</label>
+                <input
+                  type="text"
+                  id="ql-title"
+                  class="text-input"
+                  placeholder="e.g., Fresh Croissant &amp; Sourdough Box"
+                  required
+                />
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="ql-category">Category</label>
+                  <select id="ql-category" class="select-input">
+                    <option value="Bakery">Bakery</option>
+                    <option value="Full Meals">Full Meals</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <span class="field-label-text">Dietary Type</span>
+                  <div class="diet-toggle" role="radiogroup" aria-label="Dietary Type">
+                    <button type="button" class="diet-toggle-btn active" data-diet-val="Veg" id="ql-diet-veg">
+                      <span class="diet-mark veg"><span></span></span>
+                      Veg
+                    </button>
+                    <button type="button" class="diet-toggle-btn" data-diet-val="Non-Veg" id="ql-diet-nonveg">
+                      <span class="diet-mark non-veg"><span></span></span>
+                      Non-Veg
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="form-field">
+                  <label for="ql-qty">Quantity (Bags)</label>
+                  <div class="qty-stepper">
+                    <button type="button" class="qty-step-btn" id="ql-qty-minus" aria-label="Decrease quantity">&minus;</button>
+                    <input type="number" id="ql-qty" class="text-input qty-input-center" min="1" max="50" value="4" required />
+                    <button type="button" class="qty-step-btn" id="ql-qty-plus" aria-label="Increase quantity">+</button>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="ql-orig-price">Original (₹)</label>
+                  <input type="number" id="ql-orig-price" class="text-input" min="20" step="5" value="280" required />
+                </div>
+                <div class="form-field">
+                  <label for="ql-disc-price">Discounted (₹)</label>
+                  <input type="number" id="ql-disc-price" class="text-input" min="10" step="5" value="99" required />
+                </div>
+              </div>
+
+              <div class="discount-preview-bar" id="discount-preview-bar">
+                <div class="discount-price-flow">
+                  <span>Deal Preview</span>
+                  <strong id="discount-percent-badge" class="discount-pill">65% OFF</strong>
+                </div>
+                <span class="savings-text" id="discount-savings-text">Customer saves ₹181</span>
+              </div>
+
+              <div class="form-field">
+                <span class="field-label-text">Pickup Window Cutoff</span>
+                <div class="window-options" role="radiogroup" aria-label="Pickup Window">
+                  <button type="button" class="window-btn active" data-window-sec="1800">30 mins</button>
+                  <button type="button" class="window-btn" data-window-sec="3600">60 mins</button>
+                  <button type="button" class="window-btn window-btn-test" data-window-sec="10">
+                    Simulate Expiry (10 sec)
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-submit-row">
+                <button type="submit" class="btn btn-primary btn-block" id="btn-publish-listing">
+                  Publish Surplus Bag
+                </button>
+              </div>
+              <div class="last-list-feedback hidden" id="last-list-feedback"></div>
+            </form>
+          </div>
+
+          <!-- Right Column: PIN Order Verification & Store Listings -->
+          <div class="vendor-right-stack">
+            <div class="portal-card portal-card-verify">
+              <div class="portal-card-header">
+                <div class="portal-title-group">
+                  <span class="portal-icon-badge amber" aria-hidden="true">🔐</span>
+                  <div>
+                    <h3>Verify Customer Pickup PIN</h3>
+                    <p>Enter the 4-digit PIN from a customer's Pickup Pass to mark collected.</p>
+                  </div>
+                </div>
+              </div>
+
+              <form id="verify-pin-form" class="verify-pin-form">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  pattern="\d{4}"
+                  id="verify-pin-input"
+                  class="text-input pin-verify-input"
+                  placeholder="4-digit PIN"
+                  required
+                />
+                <button type="submit" class="btn btn-primary">Verify &amp; Collect</button>
+              </form>
+              <div class="verify-feedback hidden" id="verify-feedback"></div>
+
+              <div class="vendor-orders-section">
+                <h4>Pending Pickups at This Store</h4>
+                <div class="vendor-orders-list" id="vendor-pending-orders"></div>
+              </div>
+            </div>
+
+            <div class="portal-card">
+              <div class="portal-card-header">
+                <div>
+                  <h3>Your Active &amp; Recent Listings</h3>
+                  <p>Listings auto-expire when their pickup window reaches 00:00.</p>
+                </div>
+              </div>
+              <div class="vendor-listings-list" id="vendor-listings-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

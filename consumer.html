@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaveBite — Consumer Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-portal="consumer">
+  <div class="app-shell">
+    <!-- Top Header & Live KPI Strip -->
+    <header class="top-header">
+      <div class="header-main container">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="36" height="36" rx="10" fill="#10B981" />
+              <path d="M11 22.5C11 16.2 15.6 11 22.8 10.2C23.5 10.1 24.1 10.7 24 11.4C23.2 18.6 18 23.2 11.7 23.2C11.3 23.2 11 22.9 11 22.5Z" fill="#FFFFFF" />
+              <path d="M11.5 23.5C14.5 20.5 18.2 17.6 21.8 15.2" stroke="#10B981" stroke-width="2" stroke-linecap="round" />
+              <circle cx="25.5" cy="24.5" r="4.5" fill="#F59E0B" />
+              <path d="M24 24.5L25.1 25.6L27.3 23.4" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">SaveBite</span>
+            <span class="brand-loc" id="brand-loc">Local Surplus Rescue</span>
+          </div>
+        </div>
+
+        <nav class="role-tabs" role="tablist" aria-label="Consumer Navigation">
+          <button
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            data-tab="consumer"
+            id="tab-consumer"
+          >
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 5a1 1 0 011-1h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1V9zm10 0a1 1 0 011-1h2a1 1 0 011 1v7a1 1 0 01-1 1h-2a1 1 0 01-1-1V9z" />
+            </svg>
+            Consumer Feed
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="orders"
+            id="tab-orders"
+          >
+            <svg class="tab-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a1 1 0 01-1.555.832L10 13.868l-4.445 2.964A1 1 0 014 16V4z" />
+            </svg>
+            My Orders
+            <span class="tab-badge hidden" id="orders-badge">0</span>
+          </button>
+        </nav>
+
+        <div class="header-actions">
+          <div class="device-pill" title="Active consumer identity">
+            <span class="device-dot" aria-hidden="true"></span>
+            <span id="device-id-display">Guest Mode</span>
+          </div>
+          <span class="auth-user-badge hidden" id="auth-user-badge"></span>
+          <button type="button" class="btn-auth" id="btn-auth-open">Sign In</button>
+          <button type="button" class="btn-auth-out hidden" id="btn-auth-signout">Sign Out</button>
+          <a class="btn-portal-switch" href="index.html?role=vendor&switch=1" title="Switch to Vendor Login">
+            Vendor Login &rarr;
+          </a>
+          <button class="btn-reset" id="btn-reset-demo" type="button" title="Reset local stores, listings, and orders">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+            </svg>
+            Reset Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Live KPI Metrics Strip -->
+      <div class="kpi-strip">
+        <div class="container kpi-grid">
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Sell-Through Rate</span>
+            <span class="kpi-value" id="kpi-sell-through">0%</span>
+          </div>
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Avg Time-to-List</span>
+            <span class="kpi-value" id="kpi-avg-list-time">0.0s</span>
+          </div>
+          <div class="kpi-item kpi-card-item" title="Percentage of consumers with more than 2 completed (collected) orders">
+            <span class="kpi-label">Repeat Usage</span>
+            <span class="kpi-value kpi-amber" id="kpi-repeat-usage">0%</span>
+          </div>
+          <div class="kpi-item kpi-card-item">
+            <span class="kpi-label">Meals Rescued</span>
+            <span class="kpi-value kpi-emerald" id="kpi-meals-rescued">0</span>
+          </div>
+          <div class="kpi-item kpi-card-item kpi-hide-sm">
+            <span class="kpi-label">Active Bag Cap</span>
+            <span class="kpi-value" id="kpi-active-cap">0 / 5</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-content container">
+      <!-- ==================== CONSUMER FEED VIEW ==================== -->
+      <section class="view-panel active" id="view-consumer" role="tabpanel" aria-labelledby="tab-consumer">
+        <div class="guest-browse-banner hidden" id="guest-browse-banner">
+          <span>
+            <strong>Browsing as Guest:</strong> You can explore surplus bags and GPS distances freely. Sign in before reserving a bag.
+          </span>
+          <button type="button" class="btn btn-primary" id="btn-guest-signin">Sign In to Reserve</button>
+        </div>
+
+        <div class="hero-banner">
+          <div class="hero-content">
+            <span class="hero-eyebrow" id="hero-eyebrow">Live Local Surplus Rescue</span>
+            <h1>Rescue Fresh Surplus Food Near You</h1>
+            <p id="hero-subtitle">50–70% off unsold bakery &amp; meal bags from nearby kitchens. Reserve in 1 tap with a 5-minute checkout lock.</p>
+          </div>
+          <div class="reservation-quota-pill" id="quota-status-pill">
+            <span>Active Reservations</span>
+            <strong id="quota-count-text">0 / 5</strong>
+          </div>
+        </div>
+
+        <!-- Hamburger Filter Bar & Active Filter Pills -->
+        <div class="filter-toolbar-row">
+          <button
+            type="button"
+            class="hamburger-filter-btn"
+            id="btn-filter-menu"
+            aria-expanded="false"
+            aria-controls="filter-drawer"
+          >
+            <span class="hamburger-lines" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+            <span>Filters &amp; Radius</span>
+            <span class="active-filter-count hidden" id="active-filter-count">0</span>
+          </button>
+
+          <div class="active-filter-pills" id="active-filter-pills"></div>
+        </div>
+
+        <!-- Hamburger Slide-Over Filter Drawer -->
+        <div class="drawer-backdrop hidden" id="filter-drawer-backdrop"></div>
+        <aside
+          class="filter-drawer"
+          id="filter-drawer"
+          aria-hidden="true"
+          aria-label="Filter and sort surplus bags"
+        >
+          <div class="filter-drawer-header">
+            <div>
+              <span class="drawer-eyebrow">Customize Surplus Feed</span>
+              <h3>Radius, Dietary &amp; Sort</h3>
+            </div>
+            <button
+              type="button"
+              class="btn-drawer-close"
+              id="btn-close-filter-drawer"
+              aria-label="Close filter menu"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div class="filter-drawer-body">
+            <div class="filter-group radius-group drawer-section">
+              <div class="filter-header">
+                <label for="radius-slider">Pickup Radius</label>
+                <div class="radius-header-actions">
+                  <button
+                    type="button"
+                    class="btn-gps"
+                    id="btn-use-gps"
+                    title="Use your device GPS to recalculate store distances dynamically"
+                  >
+                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                    <span id="btn-use-gps-label">Use My GPS</span>
+                  </button>
+                  <span class="radius-readout" id="radius-value">10.0 km</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                id="radius-slider"
+                min="1"
+                max="10"
+                step="0.5"
+                value="10"
+                aria-label="Filter by pickup radius in kilometers"
+              />
+              <div class="range-ticks">
+                <span>1 km</span>
+                <span class="gps-status-note" id="gps-status-note">Preset local coords</span>
+                <span>10 km</span>
+              </div>
+            </div>
+
+            <div class="filter-group drawer-section">
+              <span class="filter-label">Dietary Preference</span>
+              <div class="chip-group" id="dietary-filters" role="group" aria-label="Dietary filter">
+                <button type="button" class="chip active" data-diet="All">All</button>
+                <button type="button" class="chip" data-diet="Veg">
+                  <span class="diet-mark veg" aria-hidden="true"><span></span></span>
+                  Veg
+                </button>
+                <button type="button" class="chip" data-diet="Non-Veg">
+                  <span class="diet-mark non-veg" aria-hidden="true"><span></span></span>
+                  Non-Veg
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-group drawer-section">
+              <span class="filter-label">Food Category</span>
+              <div class="chip-group" id="category-filters" role="group" aria-label="Category filter">
+                <button type="button" class="chip active" data-cat="All">All</button>
+                <button type="button" class="chip" data-cat="Bakery">Bakery</button>
+                <button type="button" class="chip" data-cat="Full Meals">Full Meals</button>
+              </div>
+            </div>
+
+            <div class="filter-group sort-group drawer-section">
+              <label class="filter-label" for="sort-select">Sort Results By</label>
+              <select id="sort-select" class="select-input">
+                <option value="distance">Nearest Distance</option>
+                <option value="closing">Closing Soonest</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-drawer-footer">
+            <button type="button" class="btn btn-outline" id="btn-drawer-reset">Reset Filters</button>
+            <button type="button" class="btn btn-primary" id="btn-drawer-apply">Apply &amp; View</button>
+          </div>
+        </aside>
+
+        <!-- Active Checkout Lock Banner (if user closed modal while lock is still running) -->
+        <div class="pending-lock-banner hidden" id="pending-lock-banner"></div>
+
+        <!-- Listings Count & Grid -->
+        <div class="feed-meta-row">
+          <span class="results-count" id="feed-results-count">Showing 5 surplus bags</span>
+          <span class="live-sync-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Live expiry countdown
+          </span>
+        </div>
+
+        <div class="listings-grid" id="listings-grid"></div>
+      </section>
+
+      <!-- ==================== MY ORDERS VIEW ==================== -->
+      <section class="view-panel" id="view-orders" role="tabpanel" aria-labelledby="tab-orders">
+        <div class="orders-hero-banner">
+          <div class="orders-hero-copy">
+            <span class="hero-eyebrow">Digital Pickup Passes</span>
+            <h2>My Pickup Passes &amp; Orders</h2>
+            <p>Show your 4-digit Pickup PIN or QR Pass at the store counter before closing time.</p>
+          </div>
+          <div class="orders-summary-stats">
+            <div class="orders-stat-box">
+              <span>Bags Rescued</span>
+              <strong id="orders-stat-count">0</strong>
+            </div>
+            <div class="orders-stat-box">
+              <span>Total Saved</span>
+              <strong id="orders-stat-saved">₹0</strong>
+            </div>
+            <div class="orders-device-note">
+              <span>Account</span>
+              <strong id="orders-device-id">Guest</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="orders-filter-bar" id="orders-filter-bar">
+          <div class="chip-group" id="orders-status-filters" role="group" aria-label="Filter orders by status">
+            <button type="button" class="chip active" data-order-filter="All">All Passes</button>
+            <button type="button" class="chip" data-order-filter="active">Ready / Pending</button>
+            <button type="button" class="chip" data-order-filter="collected">Collected</button>
+          </div>
+          <span class="results-count" id="orders-results-count">0 orders</span>
+        </div>
+
+        <div class="orders-grid" id="orders-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 5-MINUTE INVENTORY LOCK CHECKOUT MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="lock-status-pill">
+            <span class="pulse-dot amber" aria-hidden="true"></span>
+            5-Minute Inventory Lock Active
+          </span>
+          <h2 id="checkout-modal-title">Complete Reservation</h2>
+        </div>
+        <div class="lock-countdown-box" id="modal-lock-timer-box">
+          <span class="lock-timer-label">Expires in</span>
+          <span class="lock-timer-value" id="modal-lock-timer">05:00</span>
+        </div>
+      </div>
+
+      <div class="modal-body" id="checkout-modal-body">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger" id="btn-cancel-lock">
+          Cancel &amp; Release Bag
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-pay">
+          Confirm &amp; Pay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

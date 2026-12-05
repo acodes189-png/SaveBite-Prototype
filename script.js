@@ -3,6 +3,7 @@
 
   const STORAGE_KEY_STATE = "savebite_state_v2";
   const STORAGE_KEY_DEVICE = "savebite_device_id";
+  const STORAGE_KEY_GPS = "savebite_gps_v1";
   const LOCK_DURATION_MS = 5 * 60 * 1000; // 5 minutes
   const MAX_ACTIVE_RESERVATIONS = 5;
   const MAX_RADIUS_KM = 10.0;
@@ -267,12 +268,249 @@
     }
   }
 
+  let supaSyncTimer = null;
+  let supaHydrating = false;
+
+  function getSupaClient() {
+    return window.SaveBiteAuth && typeof window.SaveBiteAuth.getClient === "function"
+      ? window.SaveBiteAuth.getClient()
+      : null;
+  }
+
+  function toVendorRow(v) {
+    return {
+      id: v.id,
+      owner_uid: v.ownerUid || null,
+      name: v.name,
+      area: v.area,
+      local_zone: v.localZone || null,
+      distance_km: Number(v.distanceKm) || 1.0,
+      preset_distance_km: Number(v.presetDistanceKm) || 1.0,
+      lat: Number(v.lat),
+      lng: Number(v.lng),
+      is_seeded: v.isSeeded !== false,
+      category_focus: v.categoryFocus || "Bakery & Meals",
+      admin_pin: String(v.adminPin),
+    };
+  }
+
+  function fromVendorRow(r) {
+    return {
+      id: r.id,
+      ownerUid: r.owner_uid || undefined,
+      name: r.name,
+      area: r.area,
+      localZone: r.local_zone || undefined,
+      distanceKm: Number(r.distance_km),
+      presetDistanceKm: Number(r.preset_distance_km),
+      lat: Number(r.lat),
+      lng: Number(r.lng),
+      isSeeded: Boolean(r.is_seeded),
+      categoryFocus: r.category_focus || "Bakery & Meals",
+      adminPin: r.admin_pin,
+    };
+  }
+
+  function toListingRow(l) {
+    return {
+      id: l.id,
+      vendor_id: l.vendorId,
+      title: l.title,
+      category: l.category,
+      dietary: l.dietary,
+      original_price: Number(l.originalPrice),
+      discounted_price: Number(l.discountedPrice),
+      stock: Number(l.stock),
+      initial_stock: Number(l.initialStock),
+      created_at: Number(l.createdAt),
+      expires_at: Number(l.expiresAt),
+      list_time_sec: Number(l.listTimeSec) || 15.0,
+      status: l.status || "active",
+    };
+  }
+
+  function fromListingRow(r) {
+    return {
+      id: r.id,
+      vendorId: r.vendor_id,
+      title: r.title,
+      category: r.category,
+      dietary: r.dietary,
+      originalPrice: Number(r.original_price),
+      discountedPrice: Number(r.discounted_price),
+      stock: Number(r.stock),
+      initialStock: Number(r.initial_stock),
+      createdAt: Number(r.created_at),
+      expiresAt: Number(r.expires_at),
+      listTimeSec: Number(r.list_time_sec),
+      status: r.status,
+    };
+  }
+
+  function toReservationRow(r) {
+    const authUser =
+      window.SaveBiteAuth && window.SaveBiteAuth.getCurrentUser
+        ? window.SaveBiteAuth.getCurrentUser()
+        : null;
+    return {
+      id: r.id,
+      device_id: r.deviceId,
+      user_uid: r.userUid || (authUser ? authUser.id : null),
+      listing_id: r.listingId,
+      vendor_id: r.vendorId,
+      title: r.title,
+      vendor_name: r.vendorName,
+      area: r.area,
+      category: r.category,
+      dietary: r.dietary,
+      original_price: Number(r.originalPrice),
+      discounted_price: Number(r.discountedPrice),
+      status: r.status,
+      pickup_pin: r.pickupPin || null,
+      created_at: Number(r.createdAt),
+      paid_at: r.paidAt ? Number(r.paidAt) : null,
+      collected_at: r.collectedAt ? Number(r.collectedAt) : null,
+      lock_expires_at: Number(r.lockExpiresAt),
+      pickup_expires_at: Number(r.pickupExpiresAt),
+    };
+  }
+
+  function fromReservationRow(r) {
+    return {
+      id: r.id,
+      deviceId: r.device_id,
+      userUid: r.user_uid || undefined,
+      listingId: r.listing_id,
+      vendorId: r.vendor_id,
+      title: r.title,
+      vendorName: r.vendor_name,
+      area: r.area,
+      category: r.category,
+      dietary: r.dietary,
+      originalPrice: Number(r.original_price),
+      discountedPrice: Number(r.discounted_price),
+      status: r.status,
+      pickupPin: r.pickup_pin || null,
+      createdAt: Number(r.created_at),
+      paidAt: r.paid_at ? Number(r.paid_at) : undefined,
+      collectedAt: r.collected_at ? Number(r.collected_at) : undefined,
+      lockExpiresAt: Number(r.lock_expires_at),
+      pickupExpiresAt: Number(r.pickup_expires_at),
+    };
+  }
+
+  function scheduleSupabaseSync(nextState) {
+    const client = getSupaClient();
+    if (!client || supaHydrating) return;
+
+    if (supaSyncTimer) clearTimeout(supaSyncTimer);
+    supaSyncTimer = setTimeout(async () => {
+      try {
+        if (nextState.vendors.length) {
+          await client
+            .from("savebite_vendors")
+            .upsert(nextState.vendors.map(toVendorRow), { onConflict: "id" });
+        }
+        if (nextState.listings.length) {
+          await client
+            .from("savebite_listings")
+            .upsert(nextState.listings.map(toListingRow), { onConflict: "id" });
+        }
+        if (nextState.reservations.length) {
+          await client
+            .from("savebite_reservations")
+            .upsert(nextState.reservations.map(toReservationRow), { onConflict: "id" });
+        }
+      } catch {
+        // Offline or schema not yet applied; localStorage remains intact
+      }
+    }, 120);
+  }
+
+  async function hydrateStateFromSupabase() {
+    const client = getSupaClient();
+    if (!client) return;
+
+    try {
+      const [vRes, lRes, rRes] = await Promise.all([
+        client.from("savebite_vendors").select("*"),
+        client.from("savebite_listings").select("*").order("created_at", { ascending: false }),
+        client.from("savebite_reservations").select("*").order("created_at", { ascending: false }),
+      ]);
+
+      if (vRes.error || lRes.error || rRes.error) return;
+
+      if (!vRes.data || vRes.data.length === 0) {
+        // First run with fresh Supabase database: seed initial food services
+        scheduleSupabaseSync(state);
+        return;
+      }
+
+      supaHydrating = true;
+      state = {
+        vendors: vRes.data.map(fromVendorRow),
+        listings: (lRes.data || []).map(fromListingRow),
+        reservations: (rRes.data || []).map(fromReservationRow),
+        activeVendorId: state.activeVendorId || vRes.data[0].id,
+      };
+      hydrateVendorCoords(state);
+
+      // Re-apply active GPS distances if user already granted GPS
+      if (gpsState.mode === "gps") {
+        const distFromPreset = haversineKm(
+          gpsState.lat,
+          gpsState.lng,
+          PRESET_ORIGIN.lat,
+          PRESET_ORIGIN.lng
+        );
+        const localize = distFromPreset > 25;
+        state.vendors.forEach((v) => {
+          const tLat = v.isSeeded !== false && localize ? gpsState.lat + (v.lat - PRESET_ORIGIN.lat) : v.lat;
+          const tLng = v.isSeeded !== false && localize ? gpsState.lng + (v.lng - PRESET_ORIGIN.lng) : v.lng;
+          v.distanceKm = Math.max(0.1, haversineKm(gpsState.lat, gpsState.lng, tLat, tLng));
+        });
+      }
+
+      localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+      supaHydrating = false;
+
+      sweepExpirations();
+      applyCityLabels(gpsState.city);
+      renderKpis();
+      renderConsumerFeed();
+      renderVendorPortal();
+      renderOrders();
+    } catch {
+      supaHydrating = false;
+    }
+  }
+
+  function subscribeSupabaseRealtime() {
+    const client = getSupaClient();
+    if (!client || typeof client.channel !== "function") return;
+
+    client
+      .channel("savebite-db-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "savebite_vendors" }, () => {
+        hydrateStateFromSupabase();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "savebite_listings" }, () => {
+        hydrateStateFromSupabase();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "savebite_reservations" }, () => {
+        hydrateStateFromSupabase();
+      })
+      .subscribe();
+  }
+
   function saveState(nextState) {
     localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(nextState));
+    scheduleSupabaseSync(nextState);
   }
 
   // ==================== APP STATE ====================
-  const deviceId = getOrCreateDeviceId();
+  const guestDeviceId = getOrCreateDeviceId();
+  let deviceId = guestDeviceId;
   let state = loadState();
   let activeTab = "consumer";
   let activeModalReservationId = null;
@@ -285,13 +523,38 @@
     sortBy: "distance",
   };
 
-  let gpsState = {
-    mode: "preset", // "preset" | "gps" | "fallback"
-    lat: PRESET_ORIGIN.lat,
-    lng: PRESET_ORIGIN.lng,
-    city: "Local",
-    isLoading: false,
-  };
+  let gpsState = loadGpsState();
+
+  function loadGpsState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_GPS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.lat === "number" && typeof parsed.lng === "number") {
+          return { ...parsed, isLoading: false };
+        }
+      }
+    } catch {}
+    return {
+      mode: "preset", // "preset" | "gps" | "fallback"
+      lat: PRESET_ORIGIN.lat,
+      lng: PRESET_ORIGIN.lng,
+      city: "Local",
+      isLoading: false,
+    };
+  }
+
+  function saveGpsState() {
+    localStorage.setItem(
+      STORAGE_KEY_GPS,
+      JSON.stringify({
+        mode: gpsState.mode,
+        lat: gpsState.lat,
+        lng: gpsState.lng,
+        city: gpsState.city,
+      })
+    );
+  }
 
   // Vendor quick-list form UI state
   let quickListDietary = "Veg";
@@ -404,6 +667,9 @@
     toastContainer: document.getElementById("toast-container"),
   };
 
+  const isConsumerPortal = Boolean(els.listingsGrid);
+  const isVendorPortal = Boolean(els.quickListForm);
+
   // ==================== HELPERS ====================
   function escapeHtml(str) {
     return String(str)
@@ -468,7 +734,11 @@
     const resolved = cityName || "Local";
     gpsState.city = resolved;
     if (els.brandLoc) {
-      els.brandLoc.textContent = `${resolved} Surplus Rescue`;
+      els.brandLoc.textContent = isVendorPortal
+        ? resolved === "Local"
+          ? "Vendor Operations Portal"
+          : `${resolved} • Vendor Portal`
+        : `${resolved} Surplus Rescue`;
     }
     if (els.heroEyebrow) {
       els.heroEyebrow.textContent = `Live ${resolved} Surplus Rescue`;
@@ -519,6 +789,7 @@
         addr.state;
       if (city && gpsState.mode === "gps") {
         applyCityLabels(city);
+        saveGpsState();
         saveState(state);
         updateGpsUi();
         renderConsumerFeed();
@@ -563,6 +834,7 @@
       isLoading: false,
     };
     applyCityLabels(gpsState.city);
+    saveGpsState();
     saveState(state);
     updateGpsUi();
     renderConsumerFeed();
@@ -589,6 +861,7 @@
       isLoading: false,
     };
     applyCityLabels("Kanpur");
+    saveGpsState();
     saveState(state);
     updateGpsUi();
     renderConsumerFeed();
@@ -596,6 +869,7 @@
   }
 
   function updateGpsUi() {
+    if (!els.btnUseGps || !els.gpsStatusNote || !els.btnUseGpsLabel) return;
     els.btnUseGps.disabled = gpsState.isLoading;
     els.btnUseGps.classList.toggle("active", gpsState.mode === "gps");
     els.btnUseGps.classList.toggle("fallback", gpsState.mode === "fallback");
@@ -623,6 +897,7 @@
   }
 
   function openFilterDrawer() {
+    if (!els.filterDrawer) return;
     els.filterDrawer.classList.add("open");
     els.filterDrawer.setAttribute("aria-hidden", "false");
     els.btnFilterMenu.setAttribute("aria-expanded", "true");
@@ -630,6 +905,7 @@
   }
 
   function closeFilterDrawer() {
+    if (!els.filterDrawer) return;
     els.filterDrawer.classList.remove("open");
     els.filterDrawer.setAttribute("aria-hidden", "true");
     els.btnFilterMenu.setAttribute("aria-expanded", "false");
@@ -917,22 +1193,29 @@
     els.kpiMealsRescued.textContent = String(collectedCount);
     els.kpiActiveCap.textContent = `${activeUserCount} / ${MAX_ACTIVE_RESERVATIONS}`;
 
-    els.quotaCountText.textContent = `${activeUserCount} / ${MAX_ACTIVE_RESERVATIONS}`;
-    els.quotaStatusPill.classList.toggle(
-      "at-limit",
-      activeUserCount >= MAX_ACTIVE_RESERVATIONS
-    );
+    if (els.quotaCountText) {
+      els.quotaCountText.textContent = `${activeUserCount} / ${MAX_ACTIVE_RESERVATIONS}`;
+    }
+    if (els.quotaStatusPill) {
+      els.quotaStatusPill.classList.toggle(
+        "at-limit",
+        activeUserCount >= MAX_ACTIVE_RESERVATIONS
+      );
+    }
 
-    if (activeUserCount > 0) {
-      els.ordersBadge.textContent = String(activeUserCount);
-      els.ordersBadge.classList.remove("hidden");
-    } else {
-      els.ordersBadge.classList.add("hidden");
+    if (els.ordersBadge) {
+      if (activeUserCount > 0) {
+        els.ordersBadge.textContent = String(activeUserCount);
+        els.ordersBadge.classList.remove("hidden");
+      } else {
+        els.ordersBadge.classList.add("hidden");
+      }
     }
   }
 
   // ==================== CONSUMER FEED ====================
   function renderConsumerFeed() {
+    if (!isConsumerPortal) return;
     const now = Date.now();
     const activeLocks = state.reservations.filter(
       (r) => r.deviceId === deviceId && r.status === "locked" && r.lockExpiresAt > now
@@ -1107,6 +1390,7 @@
   }
 
   function syncFilterControls() {
+    if (!isConsumerPortal) return;
     els.radiusSlider.value = String(filters.radiusKm);
     els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
     els.sortSelect.value = filters.sortBy;
@@ -1122,6 +1406,20 @@
 
   // ==================== 5-MINUTE LOCK & CHECKOUT MODAL ====================
   function startReservationLock(listingId) {
+    // If user skipped sign-in (guest mode), require authentication before reserving any bag
+    if (
+      window.SaveBiteAuth &&
+      typeof window.SaveBiteAuth.getCurrentUser === "function" &&
+      !window.SaveBiteAuth.getCurrentUser()
+    ) {
+      showToast("Please sign in to reserve a surplus bag.", "warn");
+      window.SaveBiteAuth.openAuthModal("signin", {
+        reason: "Sign In Required to Reserve",
+        onSuccess: () => startReservationLock(listingId),
+      });
+      return;
+    }
+
     const now = Date.now();
     const activeCount = getUserActiveReservations().length;
     if (activeCount >= MAX_ACTIVE_RESERVATIONS) {
@@ -1219,7 +1517,9 @@
 
   function closeCheckoutModal() {
     activeModalReservationId = null;
-    els.checkoutModal.classList.add("hidden");
+    if (els.checkoutModal) {
+      els.checkoutModal.classList.add("hidden");
+    }
   }
 
   function releaseReservationLock(reservationId, reason = "cancelled") {
@@ -1280,6 +1580,7 @@
 
   // ==================== MY ORDERS VIEW ====================
   function renderOrders() {
+    if (!isConsumerPortal || !els.ordersGrid) return;
     const now = Date.now();
     const allUserOrders = state.reservations.filter(
       (r) => r.deviceId === deviceId && r.status !== "cancelled" && r.status !== "expired"
@@ -1442,6 +1743,7 @@
   }
 
   function renderVendorPortal() {
+    if (!isVendorPortal) return;
     const vendor = getActiveVendor();
     if (!vendor) return;
     const now = Date.now();
@@ -1554,11 +1856,16 @@
       clearInterval(quickListStopwatchInterval);
       quickListStopwatchInterval = null;
     }
-    els.listSpeedMeter.classList.remove("active", "warning");
-    els.listTimerDisplay.textContent = "Ready (0.0s)";
+    if (els.listSpeedMeter) {
+      els.listSpeedMeter.classList.remove("active", "warning");
+    }
+    if (els.listTimerDisplay) {
+      els.listTimerDisplay.textContent = "Ready (0.0s)";
+    }
   }
 
   function updateDiscountPreview() {
+    if (!isVendorPortal) return;
     const orig = Number(els.qlOrigPrice.value) || 0;
     const disc = Number(els.qlDiscPrice.value) || 0;
     if (orig <= 0 || disc <= 0 || disc >= orig) {
@@ -1615,6 +1922,7 @@
 
   function setQuickListDietary(val) {
     quickListDietary = val;
+    if (!isVendorPortal) return;
     els.qlDietVeg.classList.toggle("active", val === "Veg");
     els.qlDietNonVeg.classList.toggle("active", val === "Non-Veg");
   }
@@ -1705,185 +2013,203 @@
 
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
-    // Role tabs
+    // Consumer tabs
     els.tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // Reset Demo Data
-    els.btnResetDemo.addEventListener("click", () => {
-      state = buildSeedState();
-      saveState(state);
-      closeCheckoutModal();
-      closeFilterDrawer();
-      resetQuickListTimer();
-      setQuickListDietary("Veg");
-      quickListWindowSec = 1800;
-      els.windowButtons.forEach((b) =>
-        b.classList.toggle("active", Number(b.dataset.windowSec) === 1800)
-      );
-      els.newStorePanel.classList.add("hidden");
-      gpsState = {
-        mode: "preset",
-        lat: PRESET_ORIGIN.lat,
-        lng: PRESET_ORIGIN.lng,
-        city: "Local",
-        isLoading: false,
-      };
-      applyCityLabels("Local");
-      updateGpsUi();
-      filters.radiusKm = MAX_RADIUS_KM;
-      filters.dietary = "All";
-      filters.category = "All";
-      filters.sortBy = "distance";
-      orderFilter = "All";
-      syncFilterControls();
-      els.verifyFeedback.classList.add("hidden");
-      els.lastListFeedback.classList.add("hidden");
-      renderKpis();
-      renderConsumerFeed();
-      renderVendorPortal();
-      renderOrders();
-      requestUserGps({ silent: true });
-      showToast("Local food services & listings reset.", "info");
-    });
-
-    // Hamburger Filter Drawer
-    els.btnFilterMenu.addEventListener("click", () => {
-      if (els.filterDrawer.classList.contains("open")) {
-        closeFilterDrawer();
-      } else {
-        openFilterDrawer();
-      }
-    });
-
-    els.btnCloseFilterDrawer.addEventListener("click", closeFilterDrawer);
-    els.btnDrawerApply.addEventListener("click", closeFilterDrawer);
-    els.filterDrawerBackdrop.addEventListener("click", closeFilterDrawer);
-
-    els.btnDrawerReset.addEventListener("click", () => {
-      filters.radiusKm = MAX_RADIUS_KM;
-      filters.dietary = "All";
-      filters.category = "All";
-      filters.sortBy = "distance";
-      if (gpsState.mode === "gps") {
-        applyPresetDistances("preset");
-      }
-      syncFilterControls();
-      renderConsumerFeed();
-      showToast("Filters reset to defaults.", "info");
-    });
-
-    els.activeFilterPills.addEventListener("click", (e) => {
-      if (e.target.closest("[data-open-filter-drawer]")) {
-        openFilterDrawer();
-      }
-    });
-
-    // Consumer Filters & GPS
-    els.radiusSlider.addEventListener("input", (e) => {
-      filters.radiusKm = Number(e.target.value);
-      els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
-      renderFilterSummaryPills();
-      renderConsumerFeed();
-    });
-
-    els.btnUseGps.addEventListener("click", () => {
-      if (gpsState.mode === "gps") {
-        applyPresetDistances("preset");
-        showToast("Restored preset store coordinates.", "info");
-      } else {
-        requestUserGps();
-      }
-    });
-
-    els.dietaryChips.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        filters.dietary = chip.dataset.diet;
-        syncFilterControls();
-        renderConsumerFeed();
-      });
-    });
-
-    els.categoryChips.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        filters.category = chip.dataset.cat;
-        syncFilterControls();
-        renderConsumerFeed();
-      });
-    });
-
-    els.sortSelect.addEventListener("change", (e) => {
-      filters.sortBy = e.target.value;
-      renderFilterSummaryPills();
-      renderConsumerFeed();
-    });
-
-    // Delegate Reserve Bag clicks in Feed
-    els.listingsGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-reserve-id]");
-      if (!btn) return;
-      startReservationLock(btn.getAttribute("data-reserve-id"));
-    });
-
-    // Delegate Resume / Release Lock & Copy PIN
-    document.body.addEventListener("click", (e) => {
-      const copyBtn = e.target.closest("[data-copy-pin]");
-      if (copyBtn) {
-        const pin = copyBtn.getAttribute("data-copy-pin");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(pin).catch(() => {});
+    // Reset Data (works on both Consumer & Vendor portals)
+    if (els.btnResetDemo) {
+      els.btnResetDemo.addEventListener("click", async () => {
+        const client = getSupaClient();
+        if (client) {
+          try {
+            await client.from("savebite_reservations").delete().neq("id", "");
+            await client.from("savebite_listings").delete().neq("id", "");
+            await client.from("savebite_vendors").delete().neq("id", "");
+          } catch {}
         }
-        copyBtn.textContent = "Copied!";
-        setTimeout(() => {
-          copyBtn.textContent = "Copy PIN";
-        }, 1400);
-        showToast(`Pickup PIN ${pin} copied.`, "info");
-        return;
-      }
-      const resumeBtn = e.target.closest("[data-resume-lock]");
-      if (resumeBtn) {
-        openCheckoutModal(resumeBtn.getAttribute("data-resume-lock"));
-        return;
-      }
-      const releaseBtn = e.target.closest("[data-release-lock]");
-      if (releaseBtn) {
-        releaseReservationLock(releaseBtn.getAttribute("data-release-lock"), "cancelled");
-      }
-    });
-
-    // My Orders status filter chips
-    els.orderFilterChips.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        orderFilter = chip.dataset.orderFilter;
+        state = buildSeedState();
+        saveState(state);
+        closeCheckoutModal();
+        closeFilterDrawer();
+        resetQuickListTimer();
+        setQuickListDietary("Veg");
+        quickListWindowSec = 1800;
+        if (els.windowButtons && els.windowButtons.length) {
+          els.windowButtons.forEach((b) =>
+            b.classList.toggle("active", Number(b.dataset.windowSec) === 1800)
+          );
+        }
+        if (els.newStorePanel) els.newStorePanel.classList.add("hidden");
+        gpsState = {
+          mode: "preset",
+          lat: PRESET_ORIGIN.lat,
+          lng: PRESET_ORIGIN.lng,
+          city: "Local",
+          isLoading: false,
+        };
+        applyCityLabels("Local");
+        saveGpsState();
+        updateGpsUi();
+        filters.radiusKm = MAX_RADIUS_KM;
+        filters.dietary = "All";
+        filters.category = "All";
+        filters.sortBy = "distance";
+        orderFilter = "All";
+        syncFilterControls();
+        if (els.verifyFeedback) els.verifyFeedback.classList.add("hidden");
+        if (els.lastListFeedback) els.lastListFeedback.classList.add("hidden");
+        renderKpis();
+        renderConsumerFeed();
+        renderVendorPortal();
         renderOrders();
+        if (isConsumerPortal) {
+          requestUserGps({ silent: true });
+        }
+        showToast("Local food services & listings reset.", "info");
       });
-    });
+    }
 
-    // Checkout Modal Buttons
-    els.btnCancelLock.addEventListener("click", () => {
-      if (activeModalReservationId) {
-        releaseReservationLock(activeModalReservationId, "cancelled");
-      }
-    });
+    if (isConsumerPortal) {
+      // Hamburger Filter Drawer
+      els.btnFilterMenu.addEventListener("click", () => {
+        if (els.filterDrawer.classList.contains("open")) {
+          closeFilterDrawer();
+        } else {
+          openFilterDrawer();
+        }
+      });
 
-    els.btnConfirmPay.addEventListener("click", () => {
-      if (activeModalReservationId) {
-        confirmAndPayReservation(activeModalReservationId);
-      }
-    });
+      els.btnCloseFilterDrawer.addEventListener("click", closeFilterDrawer);
+      els.btnDrawerApply.addEventListener("click", closeFilterDrawer);
+      els.filterDrawerBackdrop.addEventListener("click", closeFilterDrawer);
 
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      els.btnDrawerReset.addEventListener("click", () => {
+        filters.radiusKm = MAX_RADIUS_KM;
+        filters.dietary = "All";
+        filters.category = "All";
+        filters.sortBy = "distance";
+        if (gpsState.mode === "gps") {
+          applyPresetDistances("preset");
+        }
+        syncFilterControls();
+        renderConsumerFeed();
+        showToast("Filters reset to defaults.", "info");
+      });
+
+      els.activeFilterPills.addEventListener("click", (e) => {
+        if (e.target.closest("[data-open-filter-drawer]")) {
+          openFilterDrawer();
+        }
+      });
+
+      // Consumer Filters & GPS
+      els.radiusSlider.addEventListener("input", (e) => {
+        filters.radiusKm = Number(e.target.value);
+        els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
+        renderFilterSummaryPills();
+        renderConsumerFeed();
+      });
+
+      els.btnUseGps.addEventListener("click", () => {
+        if (gpsState.mode === "gps") {
+          applyPresetDistances("preset");
+          showToast("Restored preset store coordinates.", "info");
+        } else {
+          requestUserGps();
+        }
+      });
+
+      els.dietaryChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          filters.dietary = chip.dataset.diet;
+          syncFilterControls();
+          renderConsumerFeed();
+        });
+      });
+
+      els.categoryChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          filters.category = chip.dataset.cat;
+          syncFilterControls();
+          renderConsumerFeed();
+        });
+      });
+
+      els.sortSelect.addEventListener("change", (e) => {
+        filters.sortBy = e.target.value;
+        renderFilterSummaryPills();
+        renderConsumerFeed();
+      });
+
+      // Delegate Reserve Bag clicks in Feed
+      els.listingsGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-reserve-id]");
+        if (!btn) return;
+        startReservationLock(btn.getAttribute("data-reserve-id"));
+      });
+
+      // Delegate Resume / Release Lock & Copy PIN
+      document.body.addEventListener("click", (e) => {
+        const copyBtn = e.target.closest("[data-copy-pin]");
+        if (copyBtn) {
+          const pin = copyBtn.getAttribute("data-copy-pin");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pin).catch(() => {});
+          }
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => {
+            copyBtn.textContent = "Copy PIN";
+          }, 1400);
+          showToast(`Pickup PIN ${pin} copied.`, "info");
+          return;
+        }
+        const resumeBtn = e.target.closest("[data-resume-lock]");
+        if (resumeBtn) {
+          openCheckoutModal(resumeBtn.getAttribute("data-resume-lock"));
+          return;
+        }
+        const releaseBtn = e.target.closest("[data-release-lock]");
+        if (releaseBtn) {
+          releaseReservationLock(releaseBtn.getAttribute("data-release-lock"), "cancelled");
+        }
+      });
+
+      // My Orders status filter chips
+      els.orderFilterChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          orderFilter = chip.dataset.orderFilter;
+          renderOrders();
+        });
+      });
+
+      // Checkout Modal Buttons
+      els.btnCancelLock.addEventListener("click", () => {
         if (activeModalReservationId) {
           releaseReservationLock(activeModalReservationId, "cancelled");
-        } else if (els.filterDrawer.classList.contains("open")) {
-          closeFilterDrawer();
         }
-      }
-    });
+      });
 
-    // Vendor Store Switcher
+      els.btnConfirmPay.addEventListener("click", () => {
+        if (activeModalReservationId) {
+          confirmAndPayReservation(activeModalReservationId);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (activeModalReservationId) {
+            releaseReservationLock(activeModalReservationId, "cancelled");
+          } else if (els.filterDrawer && els.filterDrawer.classList.contains("open")) {
+            closeFilterDrawer();
+          }
+        }
+      });
+    }
+
+    if (isVendorPortal) {
+      // Vendor Store Switcher
     els.vendorPinForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const enteredPin = els.vendorAdminPinInput.value.trim();
@@ -2142,35 +2468,139 @@
       renderVendorPortal();
       renderOrders();
       showToast(`Order PIN ${pin} collected! Sell-Through Rate updated.`, "info");
+      });
+    }
+
+    // Live cross-tab synchronization between Consumer Portal (index.html) and Vendor Portal (vendor.html)
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY_STATE || e.key === STORAGE_KEY_GPS) {
+        state = loadState();
+        gpsState = loadGpsState();
+        applyCityLabels(gpsState.city);
+        sweepExpirations();
+        updateGpsUi();
+        renderKpis();
+        renderConsumerFeed();
+        renderVendorPortal();
+        renderOrders();
+      }
     });
   }
 
-  // ==================== INIT ====================
-  function init() {
-    els.deviceIdDisplay.textContent = deviceId;
-    els.ordersDeviceId.textContent = deviceId;
+  // ==================== AUTH SESSION INTEGRATION ====================
+  function updateIdentityDisplay() {
+    const hasAuthUser =
+      window.SaveBiteAuth &&
+      typeof window.SaveBiteAuth.getCurrentUser === "function" &&
+      Boolean(window.SaveBiteAuth.getCurrentUser());
 
-    sweepExpirations();
-    syncFilterControls();
-    updateGpsUi();
-    updateDiscountPreview();
+    if (els.deviceIdDisplay) {
+      els.deviceIdDisplay.textContent = hasAuthUser ? deviceId : "Guest Mode";
+    }
+    if (els.ordersDeviceId) {
+      els.ordersDeviceId.textContent = hasAuthUser ? deviceId : "Guest (Sign In Required)";
+    }
+  }
+
+  function handleAuthChange(authUser) {
+    deviceId =
+      window.SaveBiteAuth && typeof window.SaveBiteAuth.getIdentityId === "function"
+        ? window.SaveBiteAuth.getIdentityId(guestDeviceId)
+        : guestDeviceId;
+
+    updateIdentityDisplay();
+
+    // Auto-create or switch to the vendor's authenticated store if registered in Supabase metadata
+    if (isVendorPortal && authUser && authUser.storeName && /^\d{4}$/.test(authUser.adminPin || "")) {
+      let store = state.vendors.find(
+        (v) => v.ownerUid === authUser.id || v.adminPin === authUser.adminPin
+      );
+      if (!store) {
+        const activeOrigin =
+          gpsState.mode === "gps"
+            ? { lat: gpsState.lat, lng: gpsState.lng }
+            : PRESET_ORIGIN;
+        const coords = synthesizeCoordsAtDistance(1.2, state.vendors.length, activeOrigin);
+        store = {
+          id: `v-auth-${authUser.id.slice(0, 8)}`,
+          ownerUid: authUser.id,
+          name: authUser.storeName,
+          area: authUser.storeArea || gpsState.city || "Local",
+          distanceKm: 1.2,
+          presetDistanceKm: 1.2,
+          lat: coords.lat,
+          lng: coords.lng,
+          isSeeded: false,
+          categoryFocus: "Bakery & Meals",
+          adminPin: authUser.adminPin,
+        };
+        state.vendors.push(store);
+      }
+      state.activeVendorId = store.id;
+      saveState(state);
+    }
+
     renderKpis();
     renderConsumerFeed();
     renderVendorPortal();
     renderOrders();
-    bindEvents();
+  }
 
-    // Resume checkout modal automatically if a locked reservation is still active on load
-    const now = Date.now();
-    const existingLock = state.reservations.find(
-      (r) => r.deviceId === deviceId && r.status === "locked" && r.lockExpiresAt > now
-    );
-    if (existingLock) {
-      openCheckoutModal(existingLock.id);
+  // ==================== INIT ====================
+  async function init() {
+    const portalAttr = document.body.dataset.portal || "login";
+
+    if (portalAttr === "login") {
+      if (window.SaveBiteAuth && typeof window.SaveBiteAuth.init === "function") {
+        await window.SaveBiteAuth.init({ portal: "login" });
+      }
+      return;
     }
 
-    // Automatically align food service distances with live GPS on load (with preset fallback)
-    requestUserGps({ silent: true });
+    if (window.SaveBiteAuth && typeof window.SaveBiteAuth.init === "function") {
+      await window.SaveBiteAuth.init({
+        portal: portalAttr,
+        onAuthChange: handleAuthChange,
+      });
+      deviceId = window.SaveBiteAuth.getIdentityId(guestDeviceId);
+    }
+
+    updateIdentityDisplay();
+
+    sweepExpirations();
+    applyCityLabels(gpsState.city);
+
+    if (isConsumerPortal) {
+      syncFilterControls();
+      updateGpsUi();
+      renderConsumerFeed();
+      renderOrders();
+
+      // Resume checkout modal automatically if a locked reservation is still active on load
+      const now = Date.now();
+      const existingLock = state.reservations.find(
+        (r) => r.deviceId === deviceId && r.status === "locked" && r.lockExpiresAt > now
+      );
+      if (existingLock) {
+        openCheckoutModal(existingLock.id);
+      }
+
+      // Automatically align food service distances with live GPS on load (with preset fallback)
+      requestUserGps({ silent: true });
+    }
+
+    if (isVendorPortal) {
+      updateDiscountPreview();
+      renderVendorPortal();
+    }
+
+    renderKpis();
+    bindEvents();
+
+    if (getSupaClient()) {
+      await hydrateStateFromSupabase();
+      subscribeSupabaseRealtime();
+    }
 
     setInterval(tickEverySecond, 1000);
   }
