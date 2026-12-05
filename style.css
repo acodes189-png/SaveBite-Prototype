@@ -236,7 +236,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding-top: 8px;
   padding-bottom: 8px;
   overflow-x: auto;
@@ -249,8 +249,17 @@ body {
   white-space: nowrap;
 }
 
+.kpi-card-item {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 5px 11px;
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+
 .kpi-label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #94A3B8;
   text-transform: uppercase;
@@ -266,6 +275,10 @@ body {
 
 .kpi-value.kpi-emerald {
   color: #34D399;
+}
+
+.kpi-value.kpi-amber {
+  color: #FBBF24;
 }
 
 .kpi-divider {
@@ -376,6 +389,74 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.radius-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-gps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-gps svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.btn-gps:hover:not(:disabled) {
+  border-color: var(--emerald);
+  color: var(--emerald-dark);
+  background: var(--emerald-soft);
+}
+
+.btn-gps.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #FFFFFF;
+}
+
+.btn-gps.fallback {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-dark);
+}
+
+.btn-gps:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.gps-status-note {
+  color: var(--text-subtle);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.gps-status-note.live {
+  color: var(--emerald-dark);
+}
+
+.gps-status-note.fallback {
+  color: var(--amber-dark);
 }
 
 .filter-header label,

@@ -84,22 +84,23 @@
       <!-- Compact Live KPI Metrics Strip -->
       <div class="kpi-strip">
         <div class="container kpi-grid">
-          <div class="kpi-item">
+          <div class="kpi-item kpi-card-item">
             <span class="kpi-label">Sell-Through Rate</span>
             <span class="kpi-value" id="kpi-sell-through">0%</span>
           </div>
-          <div class="kpi-divider" aria-hidden="true"></div>
-          <div class="kpi-item">
+          <div class="kpi-item kpi-card-item">
             <span class="kpi-label">Avg Time-to-List</span>
             <span class="kpi-value" id="kpi-avg-list-time">0.0s</span>
           </div>
-          <div class="kpi-divider" aria-hidden="true"></div>
-          <div class="kpi-item">
+          <div class="kpi-item kpi-card-item" title="Percentage of consumers with more than 2 completed (collected) orders">
+            <span class="kpi-label">Repeat Usage</span>
+            <span class="kpi-value kpi-amber" id="kpi-repeat-usage">0%</span>
+          </div>
+          <div class="kpi-item kpi-card-item">
             <span class="kpi-label">Meals Rescued</span>
             <span class="kpi-value kpi-emerald" id="kpi-meals-rescued">0</span>
           </div>
-          <div class="kpi-divider kpi-hide-sm" aria-hidden="true"></div>
-          <div class="kpi-item kpi-hide-sm">
+          <div class="kpi-item kpi-card-item kpi-hide-sm">
             <span class="kpi-label">Active Bag Cap</span>
             <span class="kpi-value" id="kpi-active-cap">0 / 2</span>
           </div>
@@ -127,7 +128,20 @@
           <div class="filter-group radius-group">
             <div class="filter-header">
               <label for="radius-slider">Pickup Radius</label>
-              <span class="radius-readout" id="radius-value">5.0 km</span>
+              <div class="radius-header-actions">
+                <button
+                  type="button"
+                  class="btn-gps"
+                  id="btn-use-gps"
+                  title="Use your device GPS to recalculate store distances dynamically"
+                >
+                  <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                  </svg>
+                  <span id="btn-use-gps-label">Use My GPS</span>
+                </button>
+                <span class="radius-readout" id="radius-value">5.0 km</span>
+              </div>
             </div>
             <input
               type="range"
@@ -140,7 +154,7 @@
             />
             <div class="range-ticks">
               <span>1 km</span>
-              <span>3 km</span>
+              <span class="gps-status-note" id="gps-status-note">Preset Kanpur coords</span>
               <span>5 km</span>
             </div>
           </div>
