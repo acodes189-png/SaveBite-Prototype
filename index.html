@@ -113,84 +113,134 @@
       <!-- ==================== CONSUMER FEED VIEW ==================== -->
       <section class="view-panel active" id="view-consumer" role="tabpanel" aria-labelledby="tab-consumer">
         <div class="hero-banner">
-          <div>
-            <h1>Rescue Fresh Surplus Food in Kanpur</h1>
-            <p>50–70% off unsold bakery &amp; meal bags from nearby kitchens. Reserve in 1 tap with a 5-minute checkout lock.</p>
+          <div class="hero-content">
+            <span class="hero-eyebrow">Live Kanpur Surplus Rescue</span>
+            <h1>Rescue Fresh Surplus Food Near You</h1>
+            <p>50–70% off unsold bakery &amp; meal bags from local Kanpur kitchens. Reserve in 1 tap with a 5-minute checkout lock.</p>
           </div>
           <div class="reservation-quota-pill" id="quota-status-pill">
-            <span>Active Reservations:</span>
+            <span>Active Reservations</span>
             <strong id="quota-count-text">0 / 2</strong>
           </div>
         </div>
 
-        <!-- Filters Toolbar -->
-        <div class="filters-card">
-          <div class="filter-group radius-group">
-            <div class="filter-header">
-              <label for="radius-slider">Pickup Radius</label>
-              <div class="radius-header-actions">
-                <button
-                  type="button"
-                  class="btn-gps"
-                  id="btn-use-gps"
-                  title="Use your device GPS to recalculate store distances dynamically"
-                >
-                  <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
-                  </svg>
-                  <span id="btn-use-gps-label">Use My GPS</span>
-                </button>
-                <span class="radius-readout" id="radius-value">5.0 km</span>
+        <!-- Hamburger Filter Bar & Active Filter Pills -->
+        <div class="filter-toolbar-row">
+          <button
+            type="button"
+            class="hamburger-filter-btn"
+            id="btn-filter-menu"
+            aria-expanded="false"
+            aria-controls="filter-drawer"
+          >
+            <span class="hamburger-lines" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+            <span>Filters &amp; Radius</span>
+            <span class="active-filter-count hidden" id="active-filter-count">0</span>
+          </button>
+
+          <div class="active-filter-pills" id="active-filter-pills"></div>
+        </div>
+
+        <!-- Hamburger Slide-Over Filter Drawer -->
+        <div class="drawer-backdrop hidden" id="filter-drawer-backdrop"></div>
+        <aside
+          class="filter-drawer"
+          id="filter-drawer"
+          aria-hidden="true"
+          aria-label="Filter and sort surplus bags"
+        >
+          <div class="filter-drawer-header">
+            <div>
+              <span class="drawer-eyebrow">Customize Surplus Feed</span>
+              <h3>Radius, Dietary &amp; Sort</h3>
+            </div>
+            <button
+              type="button"
+              class="btn-drawer-close"
+              id="btn-close-filter-drawer"
+              aria-label="Close filter menu"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div class="filter-drawer-body">
+            <div class="filter-group radius-group drawer-section">
+              <div class="filter-header">
+                <label for="radius-slider">Pickup Radius</label>
+                <div class="radius-header-actions">
+                  <button
+                    type="button"
+                    class="btn-gps"
+                    id="btn-use-gps"
+                    title="Use your device GPS to recalculate store distances dynamically"
+                  >
+                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                    <span id="btn-use-gps-label">Use My GPS</span>
+                  </button>
+                  <span class="radius-readout" id="radius-value">5.0 km</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                id="radius-slider"
+                min="1"
+                max="5"
+                step="0.5"
+                value="5"
+                aria-label="Filter by pickup radius in kilometers"
+              />
+              <div class="range-ticks">
+                <span>1 km</span>
+                <span class="gps-status-note" id="gps-status-note">Preset Kanpur coords</span>
+                <span>5 km</span>
               </div>
             </div>
-            <input
-              type="range"
-              id="radius-slider"
-              min="1"
-              max="5"
-              step="0.5"
-              value="5"
-              aria-label="Filter by pickup radius in kilometers"
-            />
-            <div class="range-ticks">
-              <span>1 km</span>
-              <span class="gps-status-note" id="gps-status-note">Preset Kanpur coords</span>
-              <span>5 km</span>
+
+            <div class="filter-group drawer-section">
+              <span class="filter-label">Dietary Preference</span>
+              <div class="chip-group" id="dietary-filters" role="group" aria-label="Dietary filter">
+                <button type="button" class="chip active" data-diet="All">All</button>
+                <button type="button" class="chip" data-diet="Veg">
+                  <span class="diet-mark veg" aria-hidden="true"><span></span></span>
+                  Veg
+                </button>
+                <button type="button" class="chip" data-diet="Non-Veg">
+                  <span class="diet-mark non-veg" aria-hidden="true"><span></span></span>
+                  Non-Veg
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-group drawer-section">
+              <span class="filter-label">Food Category</span>
+              <div class="chip-group" id="category-filters" role="group" aria-label="Category filter">
+                <button type="button" class="chip active" data-cat="All">All</button>
+                <button type="button" class="chip" data-cat="Bakery">Bakery</button>
+                <button type="button" class="chip" data-cat="Full Meals">Full Meals</button>
+              </div>
+            </div>
+
+            <div class="filter-group sort-group drawer-section">
+              <label class="filter-label" for="sort-select">Sort Results By</label>
+              <select id="sort-select" class="select-input">
+                <option value="distance">Nearest Distance</option>
+                <option value="closing">Closing Soonest</option>
+              </select>
             </div>
           </div>
 
-          <div class="filter-group">
-            <span class="filter-label">Dietary</span>
-            <div class="chip-group" id="dietary-filters" role="group" aria-label="Dietary filter">
-              <button type="button" class="chip active" data-diet="All">All</button>
-              <button type="button" class="chip" data-diet="Veg">
-                <span class="diet-mark veg" aria-hidden="true"><span></span></span>
-                Veg
-              </button>
-              <button type="button" class="chip" data-diet="Non-Veg">
-                <span class="diet-mark non-veg" aria-hidden="true"><span></span></span>
-                Non-Veg
-              </button>
-            </div>
+          <div class="filter-drawer-footer">
+            <button type="button" class="btn btn-outline" id="btn-drawer-reset">Reset Filters</button>
+            <button type="button" class="btn btn-primary" id="btn-drawer-apply">Apply &amp; View</button>
           </div>
-
-          <div class="filter-group">
-            <span class="filter-label">Category</span>
-            <div class="chip-group" id="category-filters" role="group" aria-label="Category filter">
-              <button type="button" class="chip active" data-cat="All">All</button>
-              <button type="button" class="chip" data-cat="Bakery">Bakery</button>
-              <button type="button" class="chip" data-cat="Full Meals">Full Meals</button>
-            </div>
-          </div>
-
-          <div class="filter-group sort-group">
-            <label class="filter-label" for="sort-select">Sort By</label>
-            <select id="sort-select" class="select-input">
-              <option value="distance">Nearest Distance</option>
-              <option value="closing">Closing Soonest</option>
-            </select>
-          </div>
-        </div>
+        </aside>
 
         <!-- Active Checkout Lock Banner (if user closed modal while lock is still running) -->
         <div class="pending-lock-banner hidden" id="pending-lock-banner"></div>
@@ -209,15 +259,40 @@
 
       <!-- ==================== VENDOR PORTAL VIEW ==================== -->
       <section class="view-panel" id="view-vendor" role="tabpanel" aria-labelledby="tab-vendor">
-        <!-- Store Auth / Switcher Bar -->
+        <!-- Store Auth / Switcher Command Banner -->
         <div class="vendor-auth-card">
           <div class="vendor-auth-info">
-            <span class="section-eyebrow">Active Vendor Storefront</span>
-            <div class="active-vendor-heading">
-              <h2 id="active-vendor-name">Swaroop Nagar Artisan Bakery</h2>
+            <div class="vendor-eyebrow-row">
+              <span class="section-eyebrow">Active Vendor Storefront</span>
               <span class="pin-badge" id="active-vendor-pin-badge">Admin PIN: 1234</span>
             </div>
-            <p class="vendor-submeta" id="active-vendor-meta">Swaroop Nagar • 0.4 km • Bakery</p>
+            <div class="active-vendor-heading">
+              <div class="store-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l1-5h16l1 5" />
+                  <path d="M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9" />
+                  <path d="M9 20v-6h6v6" />
+                </svg>
+              </div>
+              <div>
+                <h2 id="active-vendor-name">Swaroop Nagar Artisan Bakery</h2>
+                <p class="vendor-submeta" id="active-vendor-meta">Swaroop Nagar • 0.4 km • Bakery</p>
+              </div>
+            </div>
+            <div class="vendor-mini-stats" id="vendor-mini-stats">
+              <div class="v-stat">
+                <span>Live Bags</span>
+                <strong id="v-stat-live">0</strong>
+              </div>
+              <div class="v-stat">
+                <span>Pending Pickups</span>
+                <strong id="v-stat-pending">0</strong>
+              </div>
+              <div class="v-stat">
+                <span>Collected Here</span>
+                <strong id="v-stat-collected">0</strong>
+              </div>
+            </div>
           </div>
 
           <div class="vendor-auth-controls">
@@ -233,9 +308,9 @@
                 class="text-input pin-input-sm"
                 required
               />
-              <button type="submit" class="btn btn-secondary">Switch Store</button>
+              <button type="submit" class="btn btn-primary">Switch Store</button>
             </form>
-            <button type="button" class="btn btn-outline" id="btn-open-new-store">
+            <button type="button" class="btn btn-glass" id="btn-open-new-store">
               + Create New Store
             </button>
           </div>
@@ -274,15 +349,21 @@
 
         <div class="vendor-workspace-grid">
           <!-- Left Column: 30-Second Quick Listing Form -->
-          <div class="portal-card">
+          <div class="portal-card portal-card-featured">
             <div class="portal-card-header">
-              <div>
-                <h3>30-Second Quick List</h3>
-                <p>Publish surplus bags before closing time.</p>
+              <div class="portal-title-group">
+                <span class="portal-icon-badge emerald" aria-hidden="true">⚡</span>
+                <div>
+                  <h3>30-Second Quick List</h3>
+                  <p>Publish surplus bags before closing time.</p>
+                </div>
               </div>
-              <div class="list-speed-meter" id="list-speed-meter" title="Measures elapsed seconds from form interaction to submission">
-                <span class="speed-dot"></span>
-                <span id="list-timer-display">Ready (0.0s)</span>
+              <div class="speed-meter-wrap">
+                <div class="list-speed-meter" id="list-speed-meter" title="Measures elapsed seconds from form interaction to submission">
+                  <span class="speed-dot"></span>
+                  <span id="list-timer-display">Ready (0.0s)</span>
+                </div>
+                <button type="button" class="btn-timer-reset" id="btn-reset-list-timer" title="Reset listing stopwatch">Reset</button>
               </div>
             </div>
 
@@ -335,7 +416,11 @@
               <div class="form-row-3">
                 <div class="form-field">
                   <label for="ql-qty">Quantity (Bags)</label>
-                  <input type="number" id="ql-qty" class="text-input" min="1" max="50" value="4" required />
+                  <div class="qty-stepper">
+                    <button type="button" class="qty-step-btn" id="ql-qty-minus" aria-label="Decrease quantity">&minus;</button>
+                    <input type="number" id="ql-qty" class="text-input qty-input-center" min="1" max="50" value="4" required />
+                    <button type="button" class="qty-step-btn" id="ql-qty-plus" aria-label="Increase quantity">+</button>
+                  </div>
                 </div>
                 <div class="form-field">
                   <label for="ql-orig-price">Original (₹)</label>
@@ -348,8 +433,10 @@
               </div>
 
               <div class="discount-preview-bar" id="discount-preview-bar">
-                <span>Discount Preview:</span>
-                <strong id="discount-percent-badge" class="discount-pill">65% OFF</strong>
+                <div class="discount-price-flow">
+                  <span>Deal Preview</span>
+                  <strong id="discount-percent-badge" class="discount-pill">65% OFF</strong>
+                </div>
                 <span class="savings-text" id="discount-savings-text">Customer saves ₹181</span>
               </div>
 
@@ -375,11 +462,14 @@
 
           <!-- Right Column: PIN Order Verification & Store Listings -->
           <div class="vendor-right-stack">
-            <div class="portal-card">
+            <div class="portal-card portal-card-verify">
               <div class="portal-card-header">
-                <div>
-                  <h3>Verify Customer Pickup PIN</h3>
-                  <p>Enter the 4-digit PIN from a customer's Pickup Pass to mark collected.</p>
+                <div class="portal-title-group">
+                  <span class="portal-icon-badge amber" aria-hidden="true">🔐</span>
+                  <div>
+                    <h3>Verify Customer Pickup PIN</h3>
+                    <p>Enter the 4-digit PIN from a customer's Pickup Pass to mark collected.</p>
+                  </div>
                 </div>
               </div>
 
@@ -419,14 +509,35 @@
 
       <!-- ==================== MY ORDERS VIEW ==================== -->
       <section class="view-panel" id="view-orders" role="tabpanel" aria-labelledby="tab-orders">
-        <div class="orders-header">
-          <div>
+        <div class="orders-hero-banner">
+          <div class="orders-hero-copy">
+            <span class="hero-eyebrow">Digital Pickup Passes</span>
             <h2>My Pickup Passes &amp; Orders</h2>
             <p>Show your 4-digit Pickup PIN or QR Pass at the store counter before closing time.</p>
           </div>
-          <div class="orders-device-note">
-            Device ID: <strong id="orders-device-id">SB-USER-0000</strong>
+          <div class="orders-summary-stats">
+            <div class="orders-stat-box">
+              <span>Bags Rescued</span>
+              <strong id="orders-stat-count">0</strong>
+            </div>
+            <div class="orders-stat-box">
+              <span>Total Saved</span>
+              <strong id="orders-stat-saved">₹0</strong>
+            </div>
+            <div class="orders-device-note">
+              <span>Device</span>
+              <strong id="orders-device-id">SB-USER-0000</strong>
+            </div>
           </div>
+        </div>
+
+        <div class="orders-filter-bar" id="orders-filter-bar">
+          <div class="chip-group" id="orders-status-filters" role="group" aria-label="Filter orders by status">
+            <button type="button" class="chip active" data-order-filter="All">All Passes</button>
+            <button type="button" class="chip" data-order-filter="active">Ready / Pending</button>
+            <button type="button" class="chip" data-order-filter="collected">Collected</button>
+          </div>
+          <span class="results-count" id="orders-results-count">0 orders</span>
         </div>
 
         <div class="orders-grid" id="orders-grid"></div>

@@ -355,6 +355,7 @@
   let quickListWindowSec = 1800; // 30 mins default
   let quickListStartMs = null;
   let quickListStopwatchInterval = null;
+  let orderFilter = "All";
 
   // ==================== DOM REFERENCES ====================
   const els = {
@@ -374,7 +375,15 @@
     quotaStatusPill: document.getElementById("quota-status-pill"),
     quotaCountText: document.getElementById("quota-count-text"),
 
-    // Consumer feed
+    // Consumer feed & Hamburger Filter Drawer
+    btnFilterMenu: document.getElementById("btn-filter-menu"),
+    activeFilterCount: document.getElementById("active-filter-count"),
+    activeFilterPills: document.getElementById("active-filter-pills"),
+    filterDrawerBackdrop: document.getElementById("filter-drawer-backdrop"),
+    filterDrawer: document.getElementById("filter-drawer"),
+    btnCloseFilterDrawer: document.getElementById("btn-close-filter-drawer"),
+    btnDrawerReset: document.getElementById("btn-drawer-reset"),
+    btnDrawerApply: document.getElementById("btn-drawer-apply"),
     radiusSlider: document.getElementById("radius-slider"),
     radiusValue: document.getElementById("radius-value"),
     btnUseGps: document.getElementById("btn-use-gps"),
@@ -391,6 +400,9 @@
     activeVendorName: document.getElementById("active-vendor-name"),
     activeVendorPinBadge: document.getElementById("active-vendor-pin-badge"),
     activeVendorMeta: document.getElementById("active-vendor-meta"),
+    vStatLive: document.getElementById("v-stat-live"),
+    vStatPending: document.getElementById("v-stat-pending"),
+    vStatCollected: document.getElementById("v-stat-collected"),
     vendorPinForm: document.getElementById("vendor-pin-form"),
     vendorAdminPinInput: document.getElementById("vendor-admin-pin-input"),
     demoPinHints: document.getElementById("demo-pin-hints"),
@@ -407,12 +419,15 @@
     quickListForm: document.getElementById("quick-list-form"),
     listSpeedMeter: document.getElementById("list-speed-meter"),
     listTimerDisplay: document.getElementById("list-timer-display"),
+    btnResetListTimer: document.getElementById("btn-reset-list-timer"),
     presetButtons: document.querySelectorAll(".preset-btn"),
     qlTitle: document.getElementById("ql-title"),
     qlCategory: document.getElementById("ql-category"),
     qlDietVeg: document.getElementById("ql-diet-veg"),
     qlDietNonVeg: document.getElementById("ql-diet-nonveg"),
     qlQty: document.getElementById("ql-qty"),
+    qlQtyMinus: document.getElementById("ql-qty-minus"),
+    qlQtyPlus: document.getElementById("ql-qty-plus"),
     qlOrigPrice: document.getElementById("ql-orig-price"),
     qlDiscPrice: document.getElementById("ql-disc-price"),
     discountPercentBadge: document.getElementById("discount-percent-badge"),
@@ -428,6 +443,10 @@
     vendorListingsList: document.getElementById("vendor-listings-list"),
 
     // My Orders
+    ordersStatCount: document.getElementById("orders-stat-count"),
+    ordersStatSaved: document.getElementById("orders-stat-saved"),
+    orderFilterChips: document.querySelectorAll("#orders-status-filters .chip"),
+    ordersResultsCount: document.getElementById("orders-results-count"),
     ordersGrid: document.getElementById("orders-grid"),
 
     // Checkout Modal
@@ -554,6 +573,68 @@
       els.btnUseGpsLabel.textContent = "Use My GPS";
       els.gpsStatusNote.textContent = "Preset Kanpur coords";
     }
+    renderFilterSummaryPills();
+  }
+
+  function openFilterDrawer() {
+    els.filterDrawer.classList.add("open");
+    els.filterDrawer.setAttribute("aria-hidden", "false");
+    els.btnFilterMenu.setAttribute("aria-expanded", "true");
+    els.filterDrawerBackdrop.classList.remove("hidden");
+  }
+
+  function closeFilterDrawer() {
+    els.filterDrawer.classList.remove("open");
+    els.filterDrawer.setAttribute("aria-hidden", "true");
+    els.btnFilterMenu.setAttribute("aria-expanded", "false");
+    els.filterDrawerBackdrop.classList.add("hidden");
+  }
+
+  function renderFilterSummaryPills() {
+    if (!els.activeFilterPills) return;
+    let activeCount = 0;
+    if (filters.radiusKm < 5) activeCount += 1;
+    if (filters.dietary !== "All") activeCount += 1;
+    if (filters.category !== "All") activeCount += 1;
+    if (filters.sortBy !== "distance") activeCount += 1;
+    if (gpsState.mode === "gps") activeCount += 1;
+
+    if (activeCount > 0) {
+      els.activeFilterCount.textContent = String(activeCount);
+      els.activeFilterCount.classList.remove("hidden");
+    } else {
+      els.activeFilterCount.classList.add("hidden");
+    }
+
+    const pills = [
+      {
+        label: `Within ${filters.radiusKm.toFixed(1)} km`,
+        cls: filters.radiusKm < 5 ? "accent" : "",
+      },
+      {
+        label: filters.dietary === "All" ? "All Dietary" : filters.dietary,
+        cls: filters.dietary !== "All" ? "accent" : "",
+      },
+      {
+        label: filters.category === "All" ? "All Categories" : filters.category,
+        cls: filters.category !== "All" ? "accent" : "",
+      },
+      {
+        label: filters.sortBy === "closing" ? "Closing Soonest" : "Nearest First",
+        cls: filters.sortBy !== "distance" ? "accent" : "",
+      },
+    ];
+
+    if (gpsState.mode === "gps") {
+      pills.push({ label: "GPS Active", cls: "gps" });
+    }
+
+    els.activeFilterPills.innerHTML = pills
+      .map(
+        (p) =>
+          `<button type="button" class="summary-pill ${p.cls}" data-open-filter-drawer>${escapeHtml(p.label)}</button>`
+      )
+      .join("");
   }
 
   function requestUserGps() {
@@ -903,54 +984,69 @@
         const stockOut = listing.stock <= 0;
         const stockLow = listing.stock > 0 && listing.stock <= 2;
 
+        const isBakery = listing.category === "Bakery";
+        const initialTotal = Math.max(1, Number(listing.initialStock) || listing.stock || 1);
+        const stockPct = Math.min(100, Math.round((listing.stock / initialTotal) * 100));
+        const catIconSvg = isBakery
+          ? `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a5 5 0 00-5 5v1.268A2 2 0 003 10.2V14a3 3 0 003 3h8a3 3 0 003-3v-3.8a2 2 0 00-2-1.932V7a5 5 0 00-5-5zm-3 5a3 3 0 116 0v1H7V7z"/></svg>`
+          : `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M3 10a7 7 0 0114 0H3zm0 2h14v1a4 4 0 01-4 4H7a4 4 0 01-4-4v-1z"/></svg>`;
+
         let btnText = "Reserve Bag";
         if (stockOut) btnText = "Sold Out";
         else if (atCap) btnText = "Limit Reached (2/2)";
 
         return `
           <article class="bag-card" data-listing-card="${listing.id}">
-            <div>
-              <div class="bag-card-top">
-                <div class="bag-badges">
-                  <span class="category-badge">${escapeHtml(listing.category)}</span>
-                  <span class="discount-badge">${discountPct}% OFF</span>
-                </div>
-                <span class="urgency-badge ${isUrgent ? "urgent" : ""}" data-listing-countdown="${listing.id}">
-                  Closes in ${formatDuration(remainingMs)}
-                </span>
+            <div class="bag-card-banner ${isBakery ? "bakery" : "meals"}">
+              <div class="banner-left">
+                <span class="banner-cat-icon">${catIconSvg}</span>
+                <span class="category-badge">${escapeHtml(listing.category)}</span>
+                <span class="discount-badge">${discountPct}% OFF</span>
               </div>
-
-              <div class="bag-title-row">
-                <span class="diet-mark ${isVeg ? "veg" : "non-veg"}" title="${escapeHtml(listing.dietary)}"><span></span></span>
-                <h3>${escapeHtml(listing.title)}</h3>
-              </div>
-
-              <div class="bag-vendor-row">
-                <span class="vendor-name">${escapeHtml(vendor.name)}</span>
-                <span class="distance-tag">${vendor.distanceKm.toFixed(1)} km</span>
-              </div>
-              <div class="mini-row-sub">${escapeHtml(vendor.area)}</div>
+              <span class="urgency-badge ${isUrgent ? "urgent" : ""}" data-listing-countdown="${listing.id}">
+                Closes in ${formatDuration(remainingMs)}
+              </span>
             </div>
 
-            <div class="bag-card-bottom">
-              <div class="price-block">
-                <div class="price-line">
-                  <span class="price-now">₹${listing.discountedPrice}</span>
-                  <span class="price-was">₹${listing.originalPrice}</span>
+            <div class="bag-card-content">
+              <div>
+                <div class="bag-title-row">
+                  <span class="diet-mark ${isVeg ? "veg" : "non-veg"}" title="${escapeHtml(listing.dietary)}"><span></span></span>
+                  <h3>${escapeHtml(listing.title)}</h3>
                 </div>
-                <span class="stock-label ${stockOut ? "out" : stockLow ? "low" : ""}">
-                  ${stockOut ? "0 bags left" : `${listing.stock} bag${listing.stock === 1 ? "" : "s"} left`}
-                </span>
+
+                <div class="bag-vendor-row">
+                  <span class="vendor-name">${escapeHtml(vendor.name)}</span>
+                  <span class="distance-tag">${vendor.distanceKm.toFixed(1)} km</span>
+                </div>
+                <div class="mini-row-sub">${escapeHtml(vendor.area)}</div>
               </div>
 
-              <button
-                type="button"
-                class="btn btn-primary"
-                data-reserve-id="${listing.id}"
-                ${stockOut || atCap ? "disabled" : ""}
-              >
-                ${btnText}
-              </button>
+              <div class="bag-card-bottom">
+                <div class="price-block" style="flex:1;">
+                  <div class="price-line">
+                    <span class="price-now">₹${listing.discountedPrice}</span>
+                    <span class="price-was">₹${listing.originalPrice}</span>
+                  </div>
+                  <div class="stock-meter-wrap">
+                    <span class="stock-label ${stockOut ? "out" : stockLow ? "low" : ""}">
+                      ${stockOut ? "0 bags left" : `${listing.stock} of ${initialTotal} left`}
+                    </span>
+                    <div class="stock-meter-track">
+                      <div class="stock-meter-fill ${stockOut ? "out" : stockLow ? "low" : ""}" style="width:${stockPct}%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  data-reserve-id="${listing.id}"
+                  ${stockOut || atCap ? "disabled" : ""}
+                >
+                  ${btnText}
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -969,6 +1065,7 @@
     els.categoryChips.forEach((chip) => {
       chip.classList.toggle("active", chip.dataset.cat === filters.category);
     });
+    renderFilterSummaryPills();
   }
 
   // ==================== 5-MINUTE LOCK & CHECKOUT MODAL ====================
@@ -1132,26 +1229,66 @@
   // ==================== MY ORDERS VIEW ====================
   function renderOrders() {
     const now = Date.now();
-    const userOrders = state.reservations.filter(
+    const allUserOrders = state.reservations.filter(
       (r) => r.deviceId === deviceId && r.status !== "cancelled" && r.status !== "expired"
     );
 
-    if (userOrders.length === 0) {
+    const paidOrders = allUserOrders.filter(
+      (r) => r.status === "confirmed" || r.status === "collected"
+    );
+    const totalSavedRs = paidOrders.reduce(
+      (sum, r) => sum + Math.max(0, (r.originalPrice || 0) - (r.discountedPrice || 0)),
+      0
+    );
+
+    if (els.ordersStatCount) els.ordersStatCount.textContent = String(paidOrders.length);
+    if (els.ordersStatSaved) els.ordersStatSaved.textContent = `₹${totalSavedRs}`;
+
+    els.orderFilterChips.forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.orderFilter === orderFilter);
+    });
+
+    const filteredOrders = allUserOrders.filter((r) => {
+      if (orderFilter === "active") return r.status === "locked" || r.status === "confirmed";
+      if (orderFilter === "collected") return r.status === "collected";
+      return true;
+    });
+
+    if (els.ordersResultsCount) {
+      els.ordersResultsCount.textContent = `${filteredOrders.length} pass${filteredOrders.length === 1 ? "" : "es"}`;
+    }
+
+    if (filteredOrders.length === 0) {
+      const emptyMsg =
+        allUserOrders.length === 0
+          ? "Reserve a surplus bag from the Consumer Feed to generate your 4-digit Pickup PIN and QR Pass."
+          : "No pickup passes match this status filter.";
       els.ordersGrid.innerHTML = `
         <div class="empty-state">
-          <h3>No active pickup passes yet</h3>
-          <p>Reserve a surplus bag from the Consumer Feed to generate your 4-digit Pickup PIN and QR Pass.</p>
-          <button type="button" class="btn btn-primary" id="btn-go-feed">Browse Surplus Bags</button>
+          <h3>${allUserOrders.length === 0 ? "No active pickup passes yet" : "No matching passes"}</h3>
+          <p>${emptyMsg}</p>
+          ${
+            allUserOrders.length === 0
+              ? `<button type="button" class="btn btn-primary" id="btn-go-feed">Browse Surplus Bags</button>`
+              : `<button type="button" class="btn btn-outline" id="btn-show-all-orders">Show All Passes</button>`
+          }
         </div>
       `;
       const goBtn = document.getElementById("btn-go-feed");
       if (goBtn) {
         goBtn.addEventListener("click", () => switchTab("consumer"));
       }
+      const showAllBtn = document.getElementById("btn-show-all-orders");
+      if (showAllBtn) {
+        showAllBtn.addEventListener("click", () => {
+          orderFilter = "All";
+          renderOrders();
+        });
+      }
       return;
     }
 
-    els.ordersGrid.innerHTML = userOrders
+    els.ordersGrid.innerHTML = filteredOrders
       .map((order) => {
         const isLocked = order.status === "locked";
         const isCollected = order.status === "collected";
@@ -1159,7 +1296,7 @@
 
         if (isLocked) {
           return `
-            <article class="order-pass-card">
+            <article class="order-pass-card ready-card">
               <div class="order-pass-header">
                 <span class="status-pill urgent">Pending Checkout</span>
                 <span class="urgency-badge urgent" data-order-countdown="${order.id}">
@@ -1186,11 +1323,11 @@
 
         const qrSvg = generateQrSvg(`${order.id}:${order.pickupPin}:${order.deviceId}`);
         const statusClass = isCollected ? "collected" : "active";
-        const statusLabel = isCollected ? "Collected" : "Ready for Pickup";
+        const statusLabel = isCollected ? "Collected ✓" : "Ready for Pickup";
         const pickupExpired = !isCollected && order.pickupExpiresAt <= now;
 
         return `
-          <article class="order-pass-card ${isCollected ? "collected" : ""}">
+          <article class="order-pass-card ${isCollected ? "collected" : "ready-card"}">
             <div class="order-pass-header">
               <span class="status-pill ${statusClass}">${statusLabel}</span>
               <span class="mini-row-sub">Paid ₹${order.discountedPrice} (Saved ₹${order.originalPrice - order.discountedPrice})</span>
@@ -1204,9 +1341,19 @@
                 <h3>${escapeHtml(order.title)}</h3>
                 <div class="order-vendor">${escapeHtml(order.vendorName)} • ${escapeHtml(order.area)}</div>
 
-                <div class="pickup-pin-box">
-                  <span>4-Digit Pickup PIN</span>
-                  <strong>${escapeHtml(order.pickupPin)}</strong>
+                <div class="pickup-pin-row">
+                  <div class="pickup-pin-box">
+                    <span>4-Digit Pickup PIN</span>
+                    <strong>${escapeHtml(order.pickupPin)}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-copy-pin"
+                    data-copy-pin="${escapeHtml(order.pickupPin)}"
+                    title="Copy 4-digit Pickup PIN"
+                  >
+                    Copy PIN
+                  </button>
                 </div>
               </div>
 
@@ -1268,10 +1415,21 @@
         )
         .join("");
 
-    // Pending pickups for active vendor
+    // Pending pickups & live store mini-stats
     const pendingOrders = state.reservations.filter(
       (r) => r.vendorId === vendor.id && r.status === "confirmed"
     );
+    const collectedHere = state.reservations.filter(
+      (r) => r.vendorId === vendor.id && r.status === "collected"
+    ).length;
+    const vendorListings = state.listings.filter((l) => l.vendorId === vendor.id);
+    const liveBags = vendorListings
+      .filter((l) => l.status === "active" && l.expiresAt > now)
+      .reduce((sum, l) => sum + (Number(l.stock) || 0), 0);
+
+    if (els.vStatLive) els.vStatLive.textContent = String(liveBags);
+    if (els.vStatPending) els.vStatPending.textContent = String(pendingOrders.length);
+    if (els.vStatCollected) els.vStatCollected.textContent = String(collectedHere);
 
     if (pendingOrders.length === 0) {
       els.vendorPendingOrders.innerHTML = `<div class="mini-row-sub">No pending customer pickups for ${escapeHtml(vendor.name)} right now.</div>`;
@@ -1292,7 +1450,6 @@
     }
 
     // Active & recent listings for active vendor
-    const vendorListings = state.listings.filter((l) => l.vendorId === vendor.id);
     if (vendorListings.length === 0) {
       els.vendorListingsList.innerHTML = `<div class="mini-row-sub">No surplus bags listed for this store yet. Use the 30-Second Quick List!</div>`;
     } else {
@@ -1361,7 +1518,7 @@
     const pct = calcDiscountPercent(orig, disc);
     els.discountPercentBadge.textContent = `${pct}% OFF`;
     els.discountPercentBadge.classList.remove("invalid");
-    els.discountSavingsText.textContent = `Customer saves ₹${orig - disc}`;
+    els.discountSavingsText.textContent = `₹${orig} → ₹${disc} (saves ₹${orig - disc})`;
   }
 
   function applyQuickPreset(presetKey) {
@@ -1412,6 +1569,7 @@
 
   // ==================== TAB NAVIGATION ====================
   function switchTab(tabKey) {
+    closeFilterDrawer();
     activeTab = tabKey;
     els.tabButtons.forEach((btn) => {
       const isActive = btn.dataset.tab === tabKey;
@@ -1505,6 +1663,7 @@
       state = buildSeedState();
       saveState(state);
       closeCheckoutModal();
+      closeFilterDrawer();
       resetQuickListTimer();
       setQuickListDietary("Veg");
       quickListWindowSec = 1800;
@@ -1523,6 +1682,7 @@
       filters.dietary = "All";
       filters.category = "All";
       filters.sortBy = "distance";
+      orderFilter = "All";
       syncFilterControls();
       els.verifyFeedback.classList.add("hidden");
       els.lastListFeedback.classList.add("hidden");
@@ -1533,10 +1693,43 @@
       showToast("Demo data reset to fresh Kanpur stores & listings.", "info");
     });
 
+    // Hamburger Filter Drawer
+    els.btnFilterMenu.addEventListener("click", () => {
+      if (els.filterDrawer.classList.contains("open")) {
+        closeFilterDrawer();
+      } else {
+        openFilterDrawer();
+      }
+    });
+
+    els.btnCloseFilterDrawer.addEventListener("click", closeFilterDrawer);
+    els.btnDrawerApply.addEventListener("click", closeFilterDrawer);
+    els.filterDrawerBackdrop.addEventListener("click", closeFilterDrawer);
+
+    els.btnDrawerReset.addEventListener("click", () => {
+      filters.radiusKm = 5.0;
+      filters.dietary = "All";
+      filters.category = "All";
+      filters.sortBy = "distance";
+      if (gpsState.mode === "gps") {
+        applyPresetDistances("preset");
+      }
+      syncFilterControls();
+      renderConsumerFeed();
+      showToast("Filters reset to defaults.", "info");
+    });
+
+    els.activeFilterPills.addEventListener("click", (e) => {
+      if (e.target.closest("[data-open-filter-drawer]")) {
+        openFilterDrawer();
+      }
+    });
+
     // Consumer Filters & GPS
     els.radiusSlider.addEventListener("input", (e) => {
       filters.radiusKm = Number(e.target.value);
       els.radiusValue.textContent = `${filters.radiusKm.toFixed(1)} km`;
+      renderFilterSummaryPills();
       renderConsumerFeed();
     });
 
@@ -1567,6 +1760,7 @@
 
     els.sortSelect.addEventListener("change", (e) => {
       filters.sortBy = e.target.value;
+      renderFilterSummaryPills();
       renderConsumerFeed();
     });
 
@@ -1577,8 +1771,21 @@
       startReservationLock(btn.getAttribute("data-reserve-id"));
     });
 
-    // Delegate Resume / Release Lock in Banner & Orders
+    // Delegate Resume / Release Lock & Copy PIN
     document.body.addEventListener("click", (e) => {
+      const copyBtn = e.target.closest("[data-copy-pin]");
+      if (copyBtn) {
+        const pin = copyBtn.getAttribute("data-copy-pin");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(pin).catch(() => {});
+        }
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy PIN";
+        }, 1400);
+        showToast(`Pickup PIN ${pin} copied.`, "info");
+        return;
+      }
       const resumeBtn = e.target.closest("[data-resume-lock]");
       if (resumeBtn) {
         openCheckoutModal(resumeBtn.getAttribute("data-resume-lock"));
@@ -1588,6 +1795,14 @@
       if (releaseBtn) {
         releaseReservationLock(releaseBtn.getAttribute("data-release-lock"), "cancelled");
       }
+    });
+
+    // My Orders status filter chips
+    els.orderFilterChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        orderFilter = chip.dataset.orderFilter;
+        renderOrders();
+      });
     });
 
     // Checkout Modal Buttons
@@ -1604,8 +1819,12 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && activeModalReservationId) {
-        releaseReservationLock(activeModalReservationId, "cancelled");
+      if (e.key === "Escape") {
+        if (activeModalReservationId) {
+          releaseReservationLock(activeModalReservationId, "cancelled");
+        } else if (els.filterDrawer.classList.contains("open")) {
+          closeFilterDrawer();
+        }
       }
     });
 
@@ -1700,6 +1919,23 @@
     els.quickListForm.addEventListener("input", () => {
       ensureQuickListTimerStarted();
       updateDiscountPreview();
+    });
+
+    els.btnResetListTimer.addEventListener("click", () => {
+      resetQuickListTimer();
+      showToast("Quick-list stopwatch reset.", "info");
+    });
+
+    els.qlQtyMinus.addEventListener("click", () => {
+      ensureQuickListTimerStarted();
+      const current = parseInt(els.qlQty.value, 10) || 1;
+      els.qlQty.value = String(Math.max(1, current - 1));
+    });
+
+    els.qlQtyPlus.addEventListener("click", () => {
+      ensureQuickListTimerStarted();
+      const current = parseInt(els.qlQty.value, 10) || 1;
+      els.qlQty.value = String(Math.min(50, current + 1));
     });
 
     els.presetButtons.forEach((btn) => {
