@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SaveBite — Local Surplus Food Redistribution (Kanpur)</title>
+  <title>SaveBite — Local Surplus Food Redistribution</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -23,7 +23,7 @@
           </div>
           <div class="brand-text">
             <span class="brand-name">SaveBite</span>
-            <span class="brand-loc">Kanpur Surplus Rescue</span>
+            <span class="brand-loc" id="brand-loc">Local Surplus Rescue</span>
           </div>
         </div>
 
@@ -72,11 +72,11 @@
             <span class="device-dot" aria-hidden="true"></span>
             <span id="device-id-display">SB-USER-0000</span>
           </div>
-          <button class="btn-reset" id="btn-reset-demo" type="button" title="Reset all listings, vendors, and orders to initial Kanpur demo state">
+          <button class="btn-reset" id="btn-reset-demo" type="button" title="Reset local stores, listings, and orders">
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
             </svg>
-            Reset Demo Data
+            Reset Data
           </button>
         </div>
       </div>
@@ -102,7 +102,7 @@
           </div>
           <div class="kpi-item kpi-card-item kpi-hide-sm">
             <span class="kpi-label">Active Bag Cap</span>
-            <span class="kpi-value" id="kpi-active-cap">0 / 2</span>
+            <span class="kpi-value" id="kpi-active-cap">0 / 5</span>
           </div>
         </div>
       </div>
@@ -114,13 +114,13 @@
       <section class="view-panel active" id="view-consumer" role="tabpanel" aria-labelledby="tab-consumer">
         <div class="hero-banner">
           <div class="hero-content">
-            <span class="hero-eyebrow">Live Kanpur Surplus Rescue</span>
+            <span class="hero-eyebrow" id="hero-eyebrow">Live Local Surplus Rescue</span>
             <h1>Rescue Fresh Surplus Food Near You</h1>
-            <p>50–70% off unsold bakery &amp; meal bags from local Kanpur kitchens. Reserve in 1 tap with a 5-minute checkout lock.</p>
+            <p id="hero-subtitle">50–70% off unsold bakery &amp; meal bags from nearby kitchens. Reserve in 1 tap with a 5-minute checkout lock.</p>
           </div>
           <div class="reservation-quota-pill" id="quota-status-pill">
             <span>Active Reservations</span>
-            <strong id="quota-count-text">0 / 2</strong>
+            <strong id="quota-count-text">0 / 5</strong>
           </div>
         </div>
 
@@ -184,22 +184,22 @@
                     </svg>
                     <span id="btn-use-gps-label">Use My GPS</span>
                   </button>
-                  <span class="radius-readout" id="radius-value">5.0 km</span>
+                  <span class="radius-readout" id="radius-value">10.0 km</span>
                 </div>
               </div>
               <input
                 type="range"
                 id="radius-slider"
                 min="1"
-                max="5"
+                max="10"
                 step="0.5"
-                value="5"
+                value="10"
                 aria-label="Filter by pickup radius in kilometers"
               />
               <div class="range-ticks">
                 <span>1 km</span>
-                <span class="gps-status-note" id="gps-status-note">Preset Kanpur coords</span>
-                <span>5 km</span>
+                <span class="gps-status-note" id="gps-status-note">Preset local coords</span>
+                <span>10 km</span>
               </div>
             </div>
 
@@ -321,21 +321,21 @@
         <!-- Create New Store Drawer (Collapsed by default) -->
         <div class="new-store-panel hidden" id="new-store-panel">
           <div class="panel-header">
-            <h3>Register New Kanpur Food Store</h3>
+            <h3>Register New Food Store</h3>
             <button type="button" class="btn-icon-close" id="btn-close-new-store" aria-label="Close new store form">&times;</button>
           </div>
           <form id="new-store-form" class="new-store-grid">
             <div class="form-field">
               <label for="new-store-name">Store Name</label>
-              <input type="text" id="new-store-name" class="text-input" placeholder="e.g., Arya Nagar Sweet House" required />
+              <input type="text" id="new-store-name" class="text-input" placeholder="e.g., Bandra Artisan Bakery" required />
             </div>
             <div class="form-field">
               <label for="new-store-area">Locality / Area</label>
-              <input type="text" id="new-store-area" class="text-input" placeholder="e.g., Arya Nagar, Kanpur" required />
+              <input type="text" id="new-store-area" class="text-input" placeholder="e.g., Bandra West, Mumbai" required />
             </div>
             <div class="form-field">
               <label for="new-store-distance">Distance (km)</label>
-              <input type="number" id="new-store-distance" class="text-input" min="0.2" max="5.0" step="0.1" value="1.8" required />
+              <input type="number" id="new-store-distance" class="text-input" min="0.2" max="10.0" step="0.1" value="1.8" required />
             </div>
             <div class="form-field">
               <label for="new-store-pin">Custom 4-Digit Admin PIN</label>

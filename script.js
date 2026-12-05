@@ -1,20 +1,48 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY_STATE = "savebite_state_v1";
+  const STORAGE_KEY_STATE = "savebite_state_v2";
   const STORAGE_KEY_DEVICE = "savebite_device_id";
   const LOCK_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-  const MAX_ACTIVE_RESERVATIONS = 2;
+  const MAX_ACTIVE_RESERVATIONS = 5;
+  const MAX_RADIUS_KM = 10.0;
   const PRESET_ORIGIN = { lat: 26.479, lng: 80.313 };
   const PRESET_VENDOR_COORDS = {
-    "v-swaroop": { lat: 26.4816, lng: 80.3158, presetDistanceKm: 0.4 },
-    "v-campus": { lat: 26.4884, lng: 80.3092, presetDistanceKm: 1.1 },
-    "v-civillines": { lat: 26.4732, lng: 80.3352, presetDistanceKm: 2.3 },
-    "v-kakadeo": { lat: 26.4718, lng: 80.2788, presetDistanceKm: 3.5 },
-    "v-greenleaf": { lat: 26.4946, lng: 80.3514, presetDistanceKm: 4.2 },
+    "v-swaroop": { lat: 26.4816, lng: 80.3158, presetDistanceKm: 0.4, localZone: "Artisan Bakery Hub", presetArea: "Swaroop Nagar, Kanpur" },
+    "v-campus": { lat: 26.4884, lng: 80.3092, presetDistanceKm: 1.1, localZone: "University Campus Gate", presetArea: "Kalyanpur / IIT Gate, Kanpur" },
+    "v-civillines": { lat: 26.4732, lng: 80.3352, presetDistanceKm: 2.3, localZone: "Central Bistro Avenue", presetArea: "Civil Lines, Kanpur" },
+    "v-kakadeo": { lat: 26.4718, lng: 80.2788, presetDistanceKm: 3.5, localZone: "Express Tiffin Hub", presetArea: "Kakadeo Coaching Hub, Kanpur" },
+    "v-greenleaf": { lat: 26.4946, lng: 80.3514, presetDistanceKm: 4.2, localZone: "Green Leaf Corner", presetArea: "Tilak Nagar, Kanpur" },
   };
+  const KNOWN_CITIES = [
+    { name: "Mumbai", lat: 19.076, lng: 72.8777, radiusKm: 45 },
+    { name: "Navi Mumbai", lat: 19.033, lng: 73.0297, radiusKm: 25 },
+    { name: "Thane", lat: 19.2183, lng: 72.9781, radiusKm: 22 },
+    { name: "Pune", lat: 18.5204, lng: 73.8567, radiusKm: 35 },
+    { name: "New Delhi", lat: 28.6139, lng: 77.209, radiusKm: 40 },
+    { name: "Noida", lat: 28.5355, lng: 77.391, radiusKm: 25 },
+    { name: "Gurugram", lat: 28.4595, lng: 77.0266, radiusKm: 25 },
+    { name: "Bengaluru", lat: 12.9716, lng: 77.5946, radiusKm: 40 },
+    { name: "Hyderabad", lat: 17.385, lng: 78.4867, radiusKm: 40 },
+    { name: "Chennai", lat: 13.0827, lng: 80.2707, radiusKm: 35 },
+    { name: "Kolkata", lat: 22.5726, lng: 88.3639, radiusKm: 35 },
+    { name: "Ahmedabad", lat: 23.0225, lng: 72.5714, radiusKm: 35 },
+    { name: "Jaipur", lat: 26.9124, lng: 75.7873, radiusKm: 30 },
+    { name: "Lucknow", lat: 26.8467, lng: 80.9462, radiusKm: 30 },
+    { name: "Kanpur", lat: 26.4499, lng: 80.3319, radiusKm: 30 },
+    { name: "Chandigarh", lat: 30.7333, lng: 76.7794, radiusKm: 25 },
+    { name: "Indore", lat: 22.7196, lng: 75.8577, radiusKm: 25 },
+    { name: "Surat", lat: 21.1702, lng: 72.8311, radiusKm: 25 },
+    { name: "Kochi", lat: 9.9312, lng: 76.2673, radiusKm: 25 },
+    { name: "Goa", lat: 15.2993, lng: 74.124, radiusKm: 45 },
+    { name: "London", lat: 51.5072, lng: -0.1276, radiusKm: 40 },
+    { name: "New York", lat: 40.7128, lng: -74.006, radiusKm: 45 },
+    { name: "San Francisco", lat: 37.7749, lng: -122.4194, radiusKm: 35 },
+    { name: "Singapore", lat: 1.3521, lng: 103.8198, radiusKm: 30 },
+    { name: "Dubai", lat: 25.2048, lng: 55.2708, radiusKm: 40 },
+  ];
 
-  // ==================== INITIAL DEMO DATA (KANPUR) ====================
+  // ==================== INITIAL FOOD SERVICES ====================
   function buildSeedState() {
     const now = Date.now();
     const min = 60 * 1000;
@@ -24,10 +52,12 @@
         id: "v-swaroop",
         name: "Swaroop Nagar Artisan Bakery",
         area: "Swaroop Nagar, Kanpur",
+        localZone: "Artisan Bakery Hub",
         distanceKm: 0.4,
         presetDistanceKm: 0.4,
         lat: 26.4816,
         lng: 80.3158,
+        isSeeded: true,
         categoryFocus: "Bakery",
         adminPin: "1234",
       },
@@ -35,10 +65,12 @@
         id: "v-campus",
         name: "Campus Corner Meals",
         area: "Kalyanpur / IIT Gate, Kanpur",
+        localZone: "University Campus Gate",
         distanceKm: 1.1,
         presetDistanceKm: 1.1,
         lat: 26.4884,
         lng: 80.3092,
+        isSeeded: true,
         categoryFocus: "Full Meals",
         adminPin: "2234",
       },
@@ -46,10 +78,12 @@
         id: "v-civillines",
         name: "Civil Lines Bistro",
         area: "Civil Lines, Kanpur",
+        localZone: "Central Bistro Avenue",
         distanceKm: 2.3,
         presetDistanceKm: 2.3,
         lat: 26.4732,
         lng: 80.3352,
+        isSeeded: true,
         categoryFocus: "Full Meals",
         adminPin: "3345",
       },
@@ -57,10 +91,12 @@
         id: "v-kakadeo",
         name: "Kakadeo Tiffin Express",
         area: "Kakadeo Coaching Hub, Kanpur",
+        localZone: "Express Tiffin Hub",
         distanceKm: 3.5,
         presetDistanceKm: 3.5,
         lat: 26.4718,
         lng: 80.2788,
+        isSeeded: true,
         categoryFocus: "Full Meals",
         adminPin: "4456",
       },
@@ -68,10 +104,12 @@
         id: "v-greenleaf",
         name: "Green Leaf Cafe",
         area: "Tilak Nagar, Kanpur",
+        localZone: "Green Leaf Corner",
         distanceKm: 4.2,
         presetDistanceKm: 4.2,
         lat: 26.4946,
         lng: 80.3514,
+        isSeeded: true,
         categoryFocus: "Bakery",
         adminPin: "5567",
       },
@@ -87,7 +125,7 @@
         originalPrice: 280,
         discountedPrice: 99,
         stock: 4,
-        initialStock: 5,
+        initialStock: 4,
         createdAt: now - 15 * min,
         expiresAt: now + 26 * min,
         listTimeSec: 16.4,
@@ -102,7 +140,7 @@
         originalPrice: 180,
         discountedPrice: 75,
         stock: 5,
-        initialStock: 6,
+        initialStock: 5,
         createdAt: now - 12 * min,
         expiresAt: now + 18 * min,
         listTimeSec: 12.8,
@@ -117,7 +155,7 @@
         originalPrice: 360,
         discountedPrice: 140,
         stock: 3,
-        initialStock: 4,
+        initialStock: 3,
         createdAt: now - 8 * min,
         expiresAt: now + 44 * min,
         listTimeSec: 19.2,
@@ -132,7 +170,7 @@
         originalPrice: 240,
         discountedPrice: 95,
         stock: 4,
-        initialStock: 5,
+        initialStock: 4,
         createdAt: now - 10 * min,
         expiresAt: now + 34 * min,
         listTimeSec: 11.5,
@@ -147,7 +185,7 @@
         originalPrice: 300,
         discountedPrice: 90,
         stock: 2,
-        initialStock: 3,
+        initialStock: 2,
         createdAt: now - 18 * min,
         expiresAt: now + 12 * min,
         listTimeSec: 14.1,
@@ -155,109 +193,7 @@
       },
     ];
 
-    // Pre-seeded historical collected pickups across demo consumers (SB-DEMO-1042 has >2 orders)
-    const reservations = [
-      {
-        id: "r-hist-1",
-        deviceId: "SB-DEMO-1042",
-        listingId: "l-101",
-        vendorId: "v-swaroop",
-        title: "Artisan Croissant & Sourdough Surprise Bag",
-        vendorName: "Swaroop Nagar Artisan Bakery",
-        area: "Swaroop Nagar, Kanpur",
-        category: "Bakery",
-        dietary: "Veg",
-        originalPrice: 280,
-        discountedPrice: 99,
-        status: "collected",
-        pickupPin: "8104",
-        createdAt: now - 14 * min,
-        paidAt: now - 13 * min,
-        collectedAt: now - 6 * min,
-        lockExpiresAt: now - 9 * min,
-        pickupExpiresAt: now + 26 * min,
-      },
-      {
-        id: "r-hist-2",
-        deviceId: "SB-DEMO-1042",
-        listingId: "l-102",
-        vendorId: "v-campus",
-        title: "Student Special Dal Makhani & Paneer Thali",
-        vendorName: "Campus Corner Meals",
-        area: "Kalyanpur / IIT Gate, Kanpur",
-        category: "Full Meals",
-        dietary: "Veg",
-        originalPrice: 180,
-        discountedPrice: 75,
-        status: "collected",
-        pickupPin: "5291",
-        createdAt: now - 11 * min,
-        paidAt: now - 10 * min,
-        collectedAt: now - 4 * min,
-        lockExpiresAt: now - 6 * min,
-        pickupExpiresAt: now + 18 * min,
-      },
-      {
-        id: "r-hist-3",
-        deviceId: "SB-DEMO-1042",
-        listingId: "l-103",
-        vendorId: "v-civillines",
-        title: "Herb Grilled Chicken & Steamed Rice Box",
-        vendorName: "Civil Lines Bistro",
-        area: "Civil Lines, Kanpur",
-        category: "Full Meals",
-        dietary: "Non-Veg",
-        originalPrice: 360,
-        discountedPrice: 140,
-        status: "collected",
-        pickupPin: "6732",
-        createdAt: now - 7 * min,
-        paidAt: now - 6 * min,
-        collectedAt: now - 2 * min,
-        lockExpiresAt: now - 2 * min,
-        pickupExpiresAt: now + 44 * min,
-      },
-      {
-        id: "r-hist-4",
-        deviceId: "SB-DEMO-2088",
-        listingId: "l-104",
-        vendorId: "v-kakadeo",
-        title: "Homestyle Butter Chicken & Tandoori Roti Tiffin",
-        vendorName: "Kakadeo Tiffin Express",
-        area: "Kakadeo Coaching Hub, Kanpur",
-        category: "Full Meals",
-        dietary: "Non-Veg",
-        originalPrice: 240,
-        discountedPrice: 95,
-        status: "collected",
-        pickupPin: "3910",
-        createdAt: now - 9 * min,
-        paidAt: now - 8 * min,
-        collectedAt: now - 3 * min,
-        lockExpiresAt: now - 4 * min,
-        pickupExpiresAt: now + 34 * min,
-      },
-      {
-        id: "r-hist-5",
-        deviceId: "SB-DEMO-3195",
-        listingId: "l-105",
-        vendorId: "v-greenleaf",
-        title: "Avocado Toast & Blueberry Muffin Cafe Bag",
-        vendorName: "Green Leaf Cafe",
-        area: "Tilak Nagar, Kanpur",
-        category: "Bakery",
-        dietary: "Veg",
-        originalPrice: 300,
-        discountedPrice: 90,
-        status: "collected",
-        pickupPin: "7420",
-        createdAt: now - 16 * min,
-        paidAt: now - 15 * min,
-        collectedAt: now - 5 * min,
-        lockExpiresAt: now - 11 * min,
-        pickupExpiresAt: now + 12 * min,
-      },
-    ];
+    const reservations = [];
 
     return {
       vendors,
@@ -281,6 +217,12 @@
   function hydrateVendorCoords(loadedState) {
     loadedState.vendors.forEach((v, idx) => {
       const preset = PRESET_VENDOR_COORDS[v.id];
+      if (typeof v.isSeeded !== "boolean") {
+        v.isSeeded = Boolean(preset);
+      }
+      if (!v.localZone && preset) {
+        v.localZone = preset.localZone;
+      }
       if (typeof v.presetDistanceKm !== "number") {
         v.presetDistanceKm = preset ? preset.presetDistanceKm : v.distanceKm;
       }
@@ -337,7 +279,7 @@
 
   // Consumer filters & GPS state
   const filters = {
-    radiusKm: 5.0,
+    radiusKm: MAX_RADIUS_KM,
     dietary: "All",
     category: "All",
     sortBy: "distance",
@@ -347,6 +289,7 @@
     mode: "preset", // "preset" | "gps" | "fallback"
     lat: PRESET_ORIGIN.lat,
     lng: PRESET_ORIGIN.lng,
+    city: "Local",
     isLoading: false,
   };
 
@@ -359,6 +302,8 @@
 
   // ==================== DOM REFERENCES ====================
   const els = {
+    brandLoc: document.getElementById("brand-loc"),
+    heroEyebrow: document.getElementById("hero-eyebrow"),
     deviceIdDisplay: document.getElementById("device-id-display"),
     ordersDeviceId: document.getElementById("orders-device-id"),
     btnResetDemo: document.getElementById("btn-reset-demo"),
@@ -499,31 +444,130 @@
     return Math.round(earthRadiusKm * c * 10) / 10;
   }
 
-  function synthesizeCoordsAtDistance(distanceKm, seedIndex = 0) {
+  function synthesizeCoordsAtDistance(distanceKm, seedIndex = 0, origin = PRESET_ORIGIN) {
     const angle = seedIndex * 1.15 + 0.5;
     const latOffset = (distanceKm / 111) * Math.cos(angle);
-    const lngScale = 111 * Math.cos((PRESET_ORIGIN.lat * Math.PI) / 180);
-    const lngOffset = (distanceKm / lngScale) * Math.sin(angle);
+    const lngScale = 111 * Math.cos((origin.lat * Math.PI) / 180);
+    const lngOffset = (distanceKm / Math.max(20, lngScale)) * Math.sin(angle);
     return {
-      lat: Number((PRESET_ORIGIN.lat + latOffset).toFixed(5)),
-      lng: Number((PRESET_ORIGIN.lng + lngOffset).toFixed(5)),
+      lat: Number((origin.lat + latOffset).toFixed(5)),
+      lng: Number((origin.lng + lngOffset).toFixed(5)),
     };
   }
 
-  function applyGpsDistances(userLat, userLng) {
+  function detectKnownCity(lat, lng) {
+    for (const city of KNOWN_CITIES) {
+      if (haversineKm(lat, lng, city.lat, city.lng) <= city.radiusKm) {
+        return city.name;
+      }
+    }
+    return null;
+  }
+
+  function applyCityLabels(cityName) {
+    const resolved = cityName || "Local";
+    gpsState.city = resolved;
+    if (els.brandLoc) {
+      els.brandLoc.textContent = `${resolved} Surplus Rescue`;
+    }
+    if (els.heroEyebrow) {
+      els.heroEyebrow.textContent = `Live ${resolved} Surplus Rescue`;
+    }
+
+    // Update seeded food services' displayed area to match current city when outside Kanpur
+    const inKanpurPreset =
+      gpsState.mode !== "gps" ||
+      haversineKm(gpsState.lat, gpsState.lng, PRESET_ORIGIN.lat, PRESET_ORIGIN.lng) <= 25;
+
     state.vendors.forEach((v) => {
-      v.distanceKm = Math.max(0.1, haversineKm(userLat, userLng, v.lat, v.lng));
+      if (v.isSeeded === false) return;
+      const preset = PRESET_VENDOR_COORDS[v.id];
+      if (inKanpurPreset && preset) {
+        v.area = preset.presetArea;
+      } else {
+        const zone = v.localZone || (preset && preset.localZone) || "Nearby Kitchen";
+        v.area = resolved === "Local" ? `${zone} • Near You` : `${zone}, ${resolved}`;
+      }
+    });
+  }
+
+  async function resolveAndUpdateCity(lat, lng) {
+    const quickCity = detectKnownCity(lat, lng);
+    if (quickCity) {
+      applyCityLabels(quickCity);
+      updateGpsUi();
+      renderConsumerFeed();
+      renderVendorPortal();
+    }
+
+    // Best-effort reverse geocode when online to get exact city/town anywhere in the world
+    if (typeof fetch !== "function" || !navigator.onLine) return;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=10`;
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!res.ok) return;
+      const data = await res.json();
+      const addr = (data && data.address) || {};
+      const city =
+        addr.city ||
+        addr.town ||
+        addr.municipality ||
+        addr.state_district ||
+        addr.county ||
+        addr.state;
+      if (city && gpsState.mode === "gps") {
+        applyCityLabels(city);
+        saveState(state);
+        updateGpsUi();
+        renderConsumerFeed();
+        renderVendorPortal();
+      }
+    } catch {
+      // Offline or blocked reverse geocode; fallback city label already applied
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function applyGpsDistances(userLat, userLng) {
+    const distFromPresetOrigin = haversineKm(
+      userLat,
+      userLng,
+      PRESET_ORIGIN.lat,
+      PRESET_ORIGIN.lng
+    );
+    const localizeSeededToUserGps = distFromPresetOrigin > 25;
+
+    state.vendors.forEach((v) => {
+      const isSeeded = v.isSeeded !== false;
+      const targetLat =
+        isSeeded && localizeSeededToUserGps
+          ? userLat + (v.lat - PRESET_ORIGIN.lat)
+          : v.lat;
+      const targetLng =
+        isSeeded && localizeSeededToUserGps
+          ? userLng + (v.lng - PRESET_ORIGIN.lng)
+          : v.lng;
+      v.distanceKm = Math.max(
+        0.1,
+        haversineKm(userLat, userLng, targetLat, targetLng)
+      );
     });
     gpsState = {
       mode: "gps",
       lat: userLat,
       lng: userLng,
+      city: detectKnownCity(userLat, userLng) || "Your Area",
       isLoading: false,
     };
+    applyCityLabels(gpsState.city);
     saveState(state);
     updateGpsUi();
     renderConsumerFeed();
     renderVendorPortal();
+    resolveAndUpdateCity(userLat, userLng);
   }
 
   function applyPresetDistances(mode = "preset") {
@@ -541,8 +585,10 @@
       mode,
       lat: PRESET_ORIGIN.lat,
       lng: PRESET_ORIGIN.lng,
+      city: "Kanpur",
       isLoading: false,
     };
+    applyCityLabels("Kanpur");
     saveState(state);
     updateGpsUi();
     renderConsumerFeed();
@@ -563,7 +609,7 @@
 
     if (gpsState.mode === "gps") {
       els.btnUseGpsLabel.textContent = "GPS Active";
-      els.gpsStatusNote.textContent = `GPS: ${gpsState.lat.toFixed(3)}, ${gpsState.lng.toFixed(3)}`;
+      els.gpsStatusNote.textContent = `${gpsState.city} (${gpsState.lat.toFixed(2)}, ${gpsState.lng.toFixed(2)})`;
       els.gpsStatusNote.classList.add("live");
     } else if (gpsState.mode === "fallback") {
       els.btnUseGpsLabel.textContent = "Use My GPS";
@@ -571,7 +617,7 @@
       els.gpsStatusNote.classList.add("fallback");
     } else {
       els.btnUseGpsLabel.textContent = "Use My GPS";
-      els.gpsStatusNote.textContent = "Preset Kanpur coords";
+      els.gpsStatusNote.textContent = "Preset local coords";
     }
     renderFilterSummaryPills();
   }
@@ -593,7 +639,7 @@
   function renderFilterSummaryPills() {
     if (!els.activeFilterPills) return;
     let activeCount = 0;
-    if (filters.radiusKm < 5) activeCount += 1;
+    if (filters.radiusKm < MAX_RADIUS_KM) activeCount += 1;
     if (filters.dietary !== "All") activeCount += 1;
     if (filters.category !== "All") activeCount += 1;
     if (filters.sortBy !== "distance") activeCount += 1;
@@ -609,7 +655,7 @@
     const pills = [
       {
         label: `Within ${filters.radiusKm.toFixed(1)} km`,
-        cls: filters.radiusKm < 5 ? "accent" : "",
+        cls: filters.radiusKm < MAX_RADIUS_KM ? "accent" : "",
       },
       {
         label: filters.dietary === "All" ? "All Dietary" : filters.dietary,
@@ -637,12 +683,14 @@
       .join("");
   }
 
-  function requestUserGps() {
+  function requestUserGps({ silent = false } = {}) {
     if (gpsState.isLoading) return;
 
     if (!("geolocation" in navigator)) {
       applyPresetDistances("fallback");
-      showToast("Geolocation unsupported — using preset Kanpur coordinates.", "warn");
+      if (!silent) {
+        showToast("Geolocation unsupported — using preset coordinates.", "warn");
+      }
       return;
     }
 
@@ -653,11 +701,15 @@
       (position) => {
         const { latitude, longitude } = position.coords;
         applyGpsDistances(latitude, longitude);
-        showToast("Store distances updated using your live GPS coordinates.", "info");
+        if (!silent) {
+          showToast("Food service distances updated using your live GPS.", "info");
+        }
       },
       () => {
         applyPresetDistances("fallback");
-        showToast("Location access blocked — using preset Kanpur coordinates.", "warn");
+        if (!silent) {
+          showToast("Location access blocked — using preset coordinates.", "warn");
+        }
       },
       {
         enableHighAccuracy: true,
@@ -934,8 +986,8 @@
     if (filtered.length === 0) {
       const gpsNoteHtml =
         gpsState.mode === "gps"
-          ? `<p>Live GPS is active (${gpsState.lat.toFixed(3)}, ${gpsState.lng.toFixed(3)}). Kanpur stores may be outside ${filters.radiusKm.toFixed(1)} km from your current location.</p>`
-          : `<p>Try expanding your pickup radius slider up to 5.0 km, switching dietary filters, or adding a fresh listing in Vendor Portal.</p>`;
+          ? `<p>Live GPS is active (${gpsState.city}: ${gpsState.lat.toFixed(3)}, ${gpsState.lng.toFixed(3)}). No active bags match within ${filters.radiusKm.toFixed(1)} km.</p>`
+          : `<p>Try expanding your pickup radius slider up to ${MAX_RADIUS_KM.toFixed(1)} km, switching dietary filters, or adding a fresh listing in Vendor Portal.</p>`;
 
       els.listingsGrid.innerHTML = `
         <div class="empty-state">
@@ -945,7 +997,7 @@
             <button type="button" class="btn btn-outline" id="btn-clear-filters">Reset Feed Filters</button>
             ${
               gpsState.mode === "gps"
-                ? `<button type="button" class="btn btn-primary" id="btn-fallback-preset">Use Preset Kanpur Coords</button>`
+                ? `<button type="button" class="btn btn-primary" id="btn-fallback-preset">Use Preset Coordinates</button>`
                 : ""
             }
           </div>
@@ -954,7 +1006,7 @@
       const clearBtn = document.getElementById("btn-clear-filters");
       if (clearBtn) {
         clearBtn.addEventListener("click", () => {
-          filters.radiusKm = 5.0;
+          filters.radiusKm = MAX_RADIUS_KM;
           filters.dietary = "All";
           filters.category = "All";
           filters.sortBy = "distance";
@@ -966,7 +1018,7 @@
       if (presetBtn) {
         presetBtn.addEventListener("click", () => {
           applyPresetDistances("preset");
-          showToast("Switched back to preset Kanpur coordinates.", "info");
+          showToast("Switched back to preset coordinates.", "info");
         });
       }
       return;
@@ -993,7 +1045,7 @@
 
         let btnText = "Reserve Bag";
         if (stockOut) btnText = "Sold Out";
-        else if (atCap) btnText = "Limit Reached (2/2)";
+        else if (atCap) btnText = `Limit Reached (${MAX_ACTIVE_RESERVATIONS}/${MAX_ACTIVE_RESERVATIONS})`;
 
         return `
           <article class="bag-card" data-listing-card="${listing.id}">
@@ -1073,7 +1125,7 @@
     const now = Date.now();
     const activeCount = getUserActiveReservations().length;
     if (activeCount >= MAX_ACTIVE_RESERVATIONS) {
-      showToast("Reservation limit reached (max 2 active unpaid/uncollected bags).", "error");
+      showToast(`Reservation limit reached (max ${MAX_ACTIVE_RESERVATIONS} active unpaid/uncollected bags).`, "error");
       return;
     }
 
@@ -1398,9 +1450,9 @@
     els.activeVendorPinBadge.textContent = `Admin PIN: ${vendor.adminPin}`;
     els.activeVendorMeta.textContent = `${vendor.area} • ${vendor.distanceKm.toFixed(1)} km • ${vendor.categoryFocus}`;
 
-    // Render quick demo PIN chips
+    // Render quick-switch store PIN chips
     els.demoPinHints.innerHTML =
-      `<span>Quick-switch store PINs:</span>` +
+      `<span>Store PINs:</span>` +
       state.vendors
         .map(
           (v) => `
@@ -1675,10 +1727,12 @@
         mode: "preset",
         lat: PRESET_ORIGIN.lat,
         lng: PRESET_ORIGIN.lng,
+        city: "Local",
         isLoading: false,
       };
+      applyCityLabels("Local");
       updateGpsUi();
-      filters.radiusKm = 5.0;
+      filters.radiusKm = MAX_RADIUS_KM;
       filters.dietary = "All";
       filters.category = "All";
       filters.sortBy = "distance";
@@ -1690,7 +1744,8 @@
       renderConsumerFeed();
       renderVendorPortal();
       renderOrders();
-      showToast("Demo data reset to fresh Kanpur stores & listings.", "info");
+      requestUserGps({ silent: true });
+      showToast("Local food services & listings reset.", "info");
     });
 
     // Hamburger Filter Drawer
@@ -1707,7 +1762,7 @@
     els.filterDrawerBackdrop.addEventListener("click", closeFilterDrawer);
 
     els.btnDrawerReset.addEventListener("click", () => {
-      filters.radiusKm = 5.0;
+      filters.radiusKm = MAX_RADIUS_KM;
       filters.dietary = "All";
       filters.category = "All";
       filters.sortBy = "distance";
@@ -1736,7 +1791,7 @@
     els.btnUseGps.addEventListener("click", () => {
       if (gpsState.mode === "gps") {
         applyPresetDistances("preset");
-        showToast("Restored preset Kanpur store coordinates.", "info");
+        showToast("Restored preset store coordinates.", "info");
       } else {
         requestUserGps();
       }
@@ -1884,8 +1939,16 @@
         return;
       }
 
-      const presetDist = Math.min(5, Math.max(0.2, distanceKm || 1.5));
-      const coords = synthesizeCoordsAtDistance(presetDist, state.vendors.length);
+      const presetDist = Math.min(MAX_RADIUS_KM, Math.max(0.2, distanceKm || 1.5));
+      const activeOrigin =
+        gpsState.mode === "gps"
+          ? { lat: gpsState.lat, lng: gpsState.lng }
+          : PRESET_ORIGIN;
+      const coords = synthesizeCoordsAtDistance(
+        presetDist,
+        state.vendors.length,
+        activeOrigin
+      );
       const liveDist =
         gpsState.mode === "gps"
           ? Math.max(0.1, haversineKm(gpsState.lat, gpsState.lng, coords.lat, coords.lng))
@@ -1899,6 +1962,7 @@
         presetDistanceKm: presetDist,
         lat: coords.lat,
         lng: coords.lng,
+        isSeeded: false,
         categoryFocus: "Bakery & Meals",
         adminPin,
       };
@@ -2104,6 +2168,9 @@
     if (existingLock) {
       openCheckoutModal(existingLock.id);
     }
+
+    // Automatically align food service distances with live GPS on load (with preset fallback)
+    requestUserGps({ silent: true });
 
     setInterval(tickEverySecond, 1000);
   }
